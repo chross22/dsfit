@@ -24,18 +24,18 @@ availability(
 
 - surface:
 
-  Numeric. Mean surfacing interval, in seconds. Must be positive. A
-  vector gives one result per element.
+  Numeric. Mean surfacing interval, in seconds. Must be positive or
+  `NA`. A vector gives one result per element.
 
 - dive:
 
-  Numeric. Mean diving interval, in seconds. Must be positive. Length 1
-  or the length of the longest input.
+  Numeric. Mean diving interval, in seconds. Must be positive or `NA`.
+  Length 1 or the length of the longest input.
 
 - window:
 
-  Numeric. Time the animal is in view, in seconds. Must not be negative.
-  Derive it with
+  Numeric. Time the animal is in view, in seconds. Must not be negative;
+  `NA` is allowed. Derive it with
   [`view_window_aerial()`](https://camilleross.org/dsfit/reference/view_window_aerial.md),
   [`view_window_vessel()`](https://camilleross.org/dsfit/reference/view_window_vessel.md)
   or
@@ -73,7 +73,7 @@ A tibble with one row per element of the longest input, and columns:
 
 - value:
 
-  Availability, between 0 and 1.
+  Availability, between 0 and 1, or `NA` where an input is `NA`.
 
 - se:
 
@@ -109,7 +109,8 @@ before it closes.
     have length 1 or the common length.
 
 2.  `surface` and `dive` must be positive and `window` must not be
-    negative.
+    negative. `NA` is allowed, including a bare logical `NA`, and gives
+    an `NA` row.
 
 3.  `se_surface` and `se_dive` must be given together or not at all.
 

@@ -91,7 +91,9 @@ distance \(x\) from the trackline is detected.</p>
 
 
 <dl><dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
-<dd><p>A fitted <code>ddf</code> object, from <code><a href="https://rdrr.io/pkg/mrds/man/ddf.html" class="external-link">mrds::ddf()</a></code> or <code><a href="sweep_models.html">sweep_models()</a></code>.</p></dd>
+<dd><p>A fitted <code>ddf</code> object, from <code><a href="https://rdrr.io/pkg/mrds/man/ddf.html" class="external-link">mrds::ddf()</a></code> or <code><a href="sweep_models.html">sweep_models()</a></code>
+(for example <code>sw$fits[["hn"]]</code>). <code>NULL</code>, which a failed or misnamed
+candidate gives, is an error.</p></dd>
 
 
 <dt id="arg-var">var<a class="anchor" aria-label="anchor" href="#arg-var"></a></dt>
@@ -111,7 +113,8 @@ confidence interval at <code>level</code>, or <code>"auto"</code> (the default) 
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
-<dd><p>Confidence level, used only when <code>interval = "ci"</code>.</p></dd>
+<dd><p>Confidence level: a single number in (0, 1). Always checked;
+used only when <code>interval = "ci"</code>.</p></dd>
 
 
 <dt id="arg-n">n<a class="anchor" aria-label="anchor" href="#arg-n"></a></dt>
@@ -120,7 +123,10 @@ confidence interval at <code>level</code>, or <code>"auto"</code> (the default) 
 
 <dt id="arg-at">at<a class="anchor" aria-label="anchor" href="#arg-at"></a></dt>
 <dd><p>Named list of covariate values to fix, or <code>NULL</code> (default) to
-average over the observed covariate values.</p></dd>
+average over the observed covariate values. Each name must be a covariate
+in the model's formula; a column in the data but not the formula is an
+error. Each value must be a single value: a number for a numeric
+covariate, or one of the observed levels for a factor or character one.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -139,19 +145,21 @@ which <code>fancyfx</code> uses as the axis label. This is the format
     <h2 id="how-it-works">How it works<a class="anchor" aria-label="anchor" href="#how-it-works"></a></h2>
 
 
-<ol><li><p><code>interval</code> and <code>scale</code> are checked. <code>"auto"</code> becomes <code>"se"</code>, and
-<code>"cri"</code> is refused.</p></li>
+<ol><li><p>The arguments are checked. <code>interval = "auto"</code> becomes <code>"se"</code>, and
+<code>"cri"</code> is refused. <code>model</code> must be a fitted <code>ddf</code> object; <code>NULL</code> is
+refused by name. <code>level</code> must be a single number in (0, 1).</p></li>
 <li><p><code>var</code> is checked: only <code>"distance"</code> is accepted.</p></li>
 <li><p>A grid of <code>n</code> distances is built from the left truncation distance (0 if
 none) to the right truncation width.</p></li>
-<li><p>If <code>at</code> is given, the named covariates are set to those values.</p></li>
+<li><p>If <code>at</code> is given, each named covariate is set to its value for every
+detection. The checks are listed under <code>at</code> below.</p></li>
 <li><p>\(g(x)\) is evaluated at every grid distance for every observed
 covariate combination, and the curves are averaged.</p></li>
 <li><p>The standard error at each distance is computed by the delta method
 from the fitted parameters and their inverse Hessian.</p></li>
 <li><p>The lower and upper bounds are the estimate minus and plus one standard
-error (<code>"se"</code>) or a normal quantile times it (<code>"ci"</code>), clamped to
-<code>[0, 1]</code>.</p></li>
+error (<code>"se"</code>) or a normal quantile times it (<code>"ci"</code>). They are clamped
+to <code>[0, 1]</code>, but never moved past the estimate.</p></li>
 </ol></div>
     <div class="section level2">
     <h2 id="what-the-curve-is">What the curve is<a class="anchor" aria-label="anchor" href="#what-the-curve-is"></a></h2>
@@ -169,9 +177,10 @@ detection function's fit.</p>
 <p>A model with detection covariates has one \(g(x)\) per covariate
 combination. This function averages those curves over the covariate values
 of the detected animals. It does not evaluate one curve at the mean
-covariate values, which is a different and less meaningful quantity.</p>
+covariate values, which is a different quantity.</p>
 <p><code>at</code> fixes named covariates at chosen values. Covariates not named in <code>at</code>
-are still averaged over their observed values.</p>
+are still averaged over their observed values. To compare curves at several
+values, call the function once per value.</p>
     </div>
     <div class="section level2">
     <h2 id="relation-to-esw-and-average-detection-probability">Relation to <code>esw</code> and average detection probability<a class="anchor" aria-label="anchor" href="#relation-to-esw-and-average-detection-probability"></a></h2>
@@ -187,9 +196,10 @@ a Horvitz-Thompson mean, \(n / \sum 1/p_i\), which weights each animal by
 the inverse of its own detection probability. This curve is the plain mean
 over the detected animals, \((1/n) \sum g(x \mid z_i)\), which is the right
 curve to compare with a histogram of their distances. On the package's
-covariate test fixture (half-normal, <code>~bf</code>, width 400) the plain mean is
-0.401 and <code>average.p</code> is 0.388, a difference of 3.5%. The area under this
-curve therefore does not reproduce <code>esw</code> exactly for a covariate model.</p>
+covariate test data (<code>covariate_data()</code> in <code>tests/testthat/helper-fixtures.R</code>,
+half-normal, <code>~bf</code>, width 400) the plain mean is 0.401 and <code>average.p</code> is
+0.388, a difference of 3.5%. The area under this curve therefore does not
+reproduce <code>esw</code> exactly for a covariate model.</p>
     </div>
     <div class="section level2">
     <h2 id="the-interval">The interval<a class="anchor" aria-label="anchor" href="#the-interval"></a></h2>
@@ -199,8 +209,10 @@ curve therefore does not reproduce <code>esw</code> exactly for a covariate mode
 comes from theirs. The Jacobian of \(g\) with respect to the parameters is
 computed numerically and combined with the inverse Hessian (the delta
 method). Bounds are clamped to <code>[0, 1]</code>, so a bound at 0 or 1 is a limit,
-not an estimate. If the Hessian cannot be inverted, a warning is given and
-the bounds are <code>NA</code>.</p>
+not an estimate. An adjustment model fitted without a monotonicity
+constraint can put \(g(x)\) above 1; the band then still contains the
+curve. If the Hessian cannot be inverted, a warning is given and the bounds
+are <code>NA</code>.</p>
 <p><code>fancyfx</code> sends models it does not recognise to <code>marginaleffects</code>, which
 finds no predictors in a <code>ddf</code> object. This method is what lets a <code>ddf</code> be
 plotted.</p>

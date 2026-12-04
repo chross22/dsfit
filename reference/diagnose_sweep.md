@@ -2,7 +2,7 @@
 
 Runs the checks a sweep would run, without calling
 [`mrds::ddf()`](https://rdrr.io/pkg/mrds/man/ddf.html), and prints a
-report of problems found. Use it before
+report of the problems found. Run it before
 [`sweep_models()`](https://camilleross.org/dsfit/reference/sweep_models.md)
 to catch a misconfiguration in seconds, instead of after a sweep that
 errors inside `mrds` or returns a table that looks valid but is not.
@@ -34,7 +34,8 @@ diagnose_sweep(data, models = NULL, truncation, left = NULL, breaks = NULL)
 
 - left:
 
-  Number or `NULL` (default). Left truncation distance.
+  Number or `NULL` (default). Left truncation distance. `NULL` or 0
+  means no left truncation.
 
 - breaks:
 
@@ -71,22 +72,22 @@ The function only reports. It never changes the data or the model set.
 
 Each finding is printed as one line marked `ok`, `note`, `WARN` or
 `FAIL`. A `note` is a fact about how the survey was flown (for example,
-a single observer team); it does not count as a problem. `WARN` and
-`FAIL` lines count as problems. A failure marked "stops" below ends the
-report early.
+a single observer team). It does not count as a problem. `WARN` and
+`FAIL` lines do. A failure marked "stops" below ends the report early.
 
 1.  Refuse to run if `truncation` is missing (an error, not a report
     line).
 
-2.  Toolchain: check `mrds` is installed (`WARN` if not).
+2.  Toolchain: `WARN` if `mrds` is not installed.
 
 3.  Data: read the table with
     [`detection_structure()`](https://camilleross.org/dsfit/reference/detection_structure.md).
 
     - `FAIL` and stop if it cannot be read.
 
-    - `FAIL` if it has no distances; otherwise report the count and
-      type.
+    - Report the row count and the distances. `FAIL` if there are no
+      distances, or exact and binned distances are mixed; step 4 then
+      stops the report.
 
     - `WARN` for each pair of columns that name the same variable.
 
@@ -99,8 +100,8 @@ report early.
 4.  Truncation: run
     [`prepare_distance_data()`](https://camilleross.org/dsfit/reference/prepare_distance_data.md).
 
-    - Its warnings are printed as `WARN` lines. Its errors are printed
-      as a `FAIL` line and stop the report.
+    - Its warnings are printed as `WARN` lines. An error is printed as a
+      `FAIL` line and stops the report.
 
     - Report how many rows were kept, and how many were dropped for each
       reason.
@@ -112,15 +113,16 @@ report early.
     below 60, `ok` otherwise (Buckland et al. 2001).
 
 6.  Model set: build the default
-    [`model_set()`](https://camilleross.org/dsfit/reference/model_set.md)
-    or check the one given. `FAIL` and stop if that errors; otherwise
-    list the candidates.
+    [`model_set()`](https://camilleross.org/dsfit/reference/model_set.md),
+    or check the one given (a model set with no repeated `model_id`).
+    `FAIL` and stop if either errors; otherwise list the candidates.
 
-7.  Blind spot: see the section below.
+7.  Blind spot: see the next section.
 
 8.  Covariates: `FAIL` if a formula names a column not in `data`.
     Otherwise `WARN` for a covariate with only one value, and for one
-    with missing values (mrds drops those rows).
+    with missing values. `mrds` refuses a fit with missing covariate
+    values, so the candidates that use it fail.
 
 9.  Print a reminder that g(0) = 1 is assumed unless corrected at the
     abundance step. g(0) is the detection probability on the trackline.
@@ -130,42 +132,56 @@ report early.
 
 10. Print a final line: no problems found, or problems above.
 
-The constant and missing-value covariate checks use the rows that will
-be fitted, after truncation, since mrds never sees the rest.
+The single-value and missing-value covariate checks use only the rows
+that will be fitted, after truncation. `mrds` never sees the rest.
 
 ## Blind-spot check
 
 A *blind spot* is a strip next to the trackline where the platform
-cannot see, such as beneath an aircraft. It shows as no detections close
-to the line.
+cannot see, such as beneath an aircraft. It shows as an empty strip: no
+detections close to the line.
 
-The check fires when the nearest detection in the input data is more
-than 2% of `truncation` from the line. Every dataset has a smallest
-distance, so a nonzero nearest distance alone is not evidence of a blind
-spot. The 2% threshold is a heuristic.
+Every dataset has a nearest detection, so an empty strip alone is not
+evidence. A blind spot is reported only when both of these hold:
 
-There are two treatments, and they are alternatives: left truncation
-(`left`), or the gamma key, which models detection rising from zero at
-the line. The check reports:
+1.  The nearest detection in the input data, before truncation, is more
+    than 2% of `truncation` from the line. The 2% threshold is a
+    heuristic.
+
+2.  The empty strip is wider than chance would give. If detection
+    density is flat near the line, the gap from 0 to the nearest
+    detection behaves like the gaps between the next detections. The
+    strip is unusual when the first gap exceeds \\k(0.05^{-1/k} - 1)\\
+    times the mean of the next \\k = 10\\ gaps. Under a flat density
+    this happens 5% of the time. The test is skipped, and the condition
+    taken as met, for binned data or for 10 or fewer exact distances.
+
+There are two treatments for a blind spot, and they are alternatives:
+left truncation (`left`), or the gamma key, which models detection
+rising from zero at the line. `left = 0` counts as no left truncation.
+The check reports the first row that applies:
 
 |  |  |
 |----|----|
 | Situation | Result |
-| Gamma key in the set and `left` set (blind spot or not) | `WARN`: the blind spot is counted twice. |
-| Blind spot, `left` set, no gamma key | `ok` |
-| Blind spot, abrupt onset | `WARN`: a hard edge, which `left` removes and no key function fits, gamma included. |
-| Blind spot, gradual onset, gamma key in set | `ok` |
-| Blind spot, too few detections (under 40) to classify the onset, gamma key in set | `note` |
-| Blind spot, neither `left` nor gamma | `WARN` |
+| Gamma key in the set and `left` above 0 (blind spot or not) | `WARN`: the blind spot is counted twice. |
+| Blind spot, and `left` is at most 2% of `truncation` short of the nearest detection | `ok`: the empty strip is removed. |
+| Blind spot, and `left` is more than 2% of `truncation` short of the nearest detection | `WARN`: part of the empty strip is still inside the fit. |
+| Blind spot, no `left`, abrupt onset | `WARN`: a hard edge, which `left` removes and no key function fits, gamma included. |
+| Blind spot, no `left`, gamma key in the set, too few detections (under 40) to classify the onset | `note` |
+| Blind spot, no `left`, gamma key in the set, gradual onset | `ok` |
+| Blind spot, no `left`, no gamma key | `WARN`: neither treatment is in use. |
+| No blind spot | Nothing is printed. |
 
 *Abrupt onset* means detections start at close to their peak rate just
-beyond the empty strip. The range from the nearest detection to
-`truncation` is cut into 20 equal bins. The onset is abrupt when the
-first bin's count is more than 60% of the largest bin's count. A
-geometric edge (a window frame, a hull) gives this shape. A gradual
-decline in detectability toward the line instead gives a rising first
-few bins, which is what the gamma key fits. The test needs at least 40
-detections; with fewer, the onset is not classed as abrupt.
+beyond the empty strip. It is judged on the truncated data; binned data
+use bin midpoints. The range from the nearest detection to `truncation`
+is cut into 20 equal bins. The onset is abrupt when the first bin's
+count is more than 60% of the largest bin's count. A geometric edge (a
+window frame, a hull) gives this shape. A gradual decline in
+detectability toward the line gives rising counts over the first few
+bins instead, which is the shape the gamma key fits. With fewer than 40
+detections the onset is not classified.
 
 ## References
 

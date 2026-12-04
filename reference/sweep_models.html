@@ -88,13 +88,13 @@ distances. Required, with no default.</p></dd>
 
 <dt id="arg-left">left<a class="anchor" aria-label="anchor" href="#arg-left"></a></dt>
 <dd><p>Number. Left truncation distance, for a platform that cannot
-see beneath itself. <code>NULL</code> (default) for none.</p></dd>
+see beneath itself. <code>NULL</code> (default) or 0 for none.</p></dd>
 
 
 <dt id="arg-breaks">breaks<a class="anchor" aria-label="anchor" href="#arg-breaks"></a></dt>
-<dd><p>Numeric vector of bin cutpoints, for binned data. <code>NULL</code>
-(default) derives them from <code>distbegin</code> and <code>distend</code>. Ignored, with a
-warning, for exact distances.</p></dd>
+<dd><p>Numeric vector of bin cutpoints, for binned data, from
+<code>left</code> (or 0) to <code>truncation</code>. <code>NULL</code> (default) derives them from
+<code>distbegin</code> and <code>distend</code>. Ignored, with a warning, for exact distances.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
@@ -124,12 +124,13 @@ by <code>model_id</code>).</p></dd>
     <h2 id="how-it-works">How it works<a class="anchor" aria-label="anchor" href="#how-it-works"></a></h2>
 
 
-<ol><li><p>Checks that <code>mrds</code> is installed, that <code>models</code> is a model set, and that
-<code>truncation</code> is a single positive number.</p></li>
-<li><p>Prepares the data with <code><a href="prepare_distance_data.html">prepare_distance_data()</a></code>: validates the
+<ol><li><p>Checks that <code>mrds</code> is installed, that <code>models</code> is a model set with no
+repeated <code>model_id</code>, and that <code>truncation</code> is one positive finite
+number.</p></li>
+<li><p>Prepares the data with <code><a href="prepare_distance_data.html">prepare_distance_data()</a></code>: checks the
 distances, drops rows with no distance or outside the truncation, and
 decides whether the fit is binned.</p></li>
-<li><p>Warns if <code>left</code> is set and the model set contains the gamma key.</p></li>
+<li><p>Warns if <code>left</code> is above 0 and the model set contains the gamma key.</p></li>
 <li><p>Fits each candidate with <code><a href="https://rdrr.io/pkg/mrds/man/ddf.html" class="external-link">mrds::ddf()</a></code>. A candidate that errors or does
 not converge is recorded as a failure and the sweep continues.</p></li>
 <li><p>Builds the selection table, sorted by AIC, and prints a short report
@@ -175,17 +176,17 @@ model converged; it just has no chi-square test.</p>
 
 
 <p>Distances from <code>STRIP</code> records are intervals and are fitted binned.
-Distances from angles or positions are exact. The two likelihoods differ, so
-their AICs are not comparable. Data containing both is refused; split it and
-run one sweep for each.</p>
+Distances from angles or positions are exact. The two likelihoods differ,
+so their AICs are not comparable. Data containing both are refused. Split
+the data and run one sweep for each.</p>
     </div>
     <div class="section level2">
     <h2 id="left-truncation-and-the-gamma-key">Left truncation and the gamma key<a class="anchor" aria-label="anchor" href="#left-truncation-and-the-gamma-key"></a></h2>
 
 
 <p>Both model a platform that cannot see directly beneath itself. Using both
-accounts for the blind spot twice, so setting <code>left</code> for a model set that
-contains the gamma key gives a warning.</p>
+accounts for the blind spot twice, so a <code>left</code> above 0 with a model set
+that contains the gamma key gives a warning. <code>left = 0</code> does not.</p>
     </div>
     <div class="section level2">
     <h2 id="monotonicity-constraint">Monotonicity constraint<a class="anchor" aria-label="anchor" href="#monotonicity-constraint"></a></h2>

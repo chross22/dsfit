@@ -18,7 +18,7 @@ A tibble with 4 rows and 8 columns:
 
 - month:
 
-  Month, as an ordered factor from January to April.
+  Month, as a factor with levels January to April.
 
 - percent_surface_time:
 

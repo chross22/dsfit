@@ -88,8 +88,8 @@ Must not be negative. Give this or <code>angle</code>, not both.</p></dd>
 
 
 <dt id="arg-distance">distance<a class="anchor" aria-label="anchor" href="#arg-distance"></a></dt>
-<dd><p>Numeric. Perpendicular distance, in metres. Default <code>0</code>.
-Must not be negative.</p></dd>
+<dd><p>Numeric. Perpendicular distance, in metres. Default <code>0</code>, the
+trackline, where g(0) is defined. Must not be negative.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -106,7 +106,9 @@ perpendicular and the same aft, and ground speed \(v\):</p>
 <p>$$t(x) = \alpha + \frac{2 x \tan\theta}{v}$$</p>
 <p>A point at perpendicular distance \(x\) enters the wedge \(x \tan\theta\)
 ahead of abeam and leaves \(x \tan\theta\) behind, so it is in view for an
-extra \(2 x \tan\theta\) of track.</p><ol><li><p>Exactly one of <code>angle</code> and <code>slope</code> must be given.</p></li>
+extra \(2 x \tan\theta\) of track.</p><ol><li><p><code>trackline</code>, <code>speed</code> and <code>distance</code> must each have length 1 or a common
+length, as in <code><a href="availability.html">availability()</a></code>.</p></li>
+<li><p>Exactly one of <code>angle</code> and <code>slope</code> must be given.</p></li>
 <li><p>If <code>angle</code> is given, the slope is computed as
 \(2 \tan\theta / v\) seconds per metre.</p></li>
 <li><p>The window is <code>trackline + distance * slope</code>.</p></li>

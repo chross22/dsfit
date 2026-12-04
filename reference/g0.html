@@ -102,7 +102,7 @@ not a bare number of unknown origin.</p>
     <h2 id="rules-enforced">Rules enforced<a class="anchor" aria-label="anchor" href="#rules-enforced"></a></h2>
 
 
-<p>These follow <code>docs/01-plan.md</code>.</p><dl><dt>No silent default of 1</dt>
+<p>These follow <code>docs/01-plan.md</code>, Section 4.</p><dl><dt>No silent default of 1</dt>
 <dd><p>At least one component is required. A
 missing <code>"availability"</code> or <code>"perception"</code> component is named in a
 warning and in the printout. Assuming a component is 1 while believing
@@ -131,10 +131,11 @@ variation (CV) of the product as</p>
 <p>$$CV(g_0)^2 = \sum_i CV(x_i)^2$$</p>
 <p>so the least precise component sets the floor: a perception CV of 30%
 cannot be offset by an availability CV of 2%.</p><ol><li><p>Each component table is checked for the columns <code>key</code>, <code>component</code>,
-<code>value</code> and <code>se</code>, and at least one row. A missing <code>source</code> column is
-filled with <code>NA</code>.</p></li>
+<code>value</code> and <code>se</code>, at least one row, and numeric <code>value</code> and <code>se</code>. A
+missing <code>source</code> column is filled with <code>NA</code>. An empty-string <code>key</code> is
+refused, because <code>NA</code> already means "every key".</p></li>
 <li><p>The tables are stacked. Every row must have a component name, a
-standard error, and a value in (0, 1].</p></li>
+finite, non-negative standard error, and a value in (0, 1].</p></li>
 <li><p>Keys are checked (see below).</p></li>
 <li><p>A warning is given for each of <code>"availability"</code> and <code>"perception"</code>
 that is absent.</p></li>

@@ -59,14 +59,18 @@ the bow, speed \\v\\ and perpendicular distance \\x\\:
 
 \$\$w(x) = \frac{\sqrt{r^2 - x^2} - x/\tan\theta}{v}\$\$
 
-1.  The animal crosses the search radius when it is \\\sqrt{r^2 - x^2}\\
+1.  `radius`, `speed`, `angle` and `distance` must each have length 1 or
+    a common length, as in
+    [`availability()`](https://camilleross.org/dsfit/reference/availability.md).
+
+2.  The animal crosses the search radius when it is \\\sqrt{r^2 - x^2}\\
     ahead of the vessel (zero if \\x \> r\\).
 
-2.  Its bearing passes the edge of the search angle when it is
+3.  Its bearing passes the edge of the search angle when it is
     \\x/\tan\theta\\ ahead. At `angle = 90` this is set to exactly zero
     (abeam).
 
-3.  The window is the track between the two, divided by speed, and `0`
+4.  The window is the track between the two, divided by speed, and `0`
     when the second point is further ahead than the first.
 
 At `angle = 90` the window is exactly half of

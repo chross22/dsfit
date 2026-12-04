@@ -75,8 +75,8 @@ candidate per series. <code>NULL</code> (default) fits no adjustment terms.</p><
 
 
 <dt id="arg-order">order<a class="anchor" aria-label="anchor" href="#arg-order"></a></dt>
-<dd><p>Integer vector of highest adjustment orders, one candidate per
-element. Orders are cumulative, as in <code>Distance::ds()</code>: a candidate carries
+<dd><p>Vector of finite whole numbers: the highest adjustment
+orders, one candidate per element. Orders are cumulative, as in <code>Distance::ds()</code>: a candidate carries
 every term of its series up to <code>order</code>. For example, <code>order = 3</code> on <code>"hn"</code>
 with <code>"cos"</code> fits <code>adj.order = c(2, 3)</code>. Cosine orders run 2, 3, 4, ...
 (1, 2, 3, ... for <code>"unif"</code>). Hermite and polynomial orders run 4, 6, 8, ...
@@ -117,13 +117,15 @@ other formula fits with <code>mcds</code>.</p></dd>
     <h2 id="how-it-works">How it works<a class="anchor" aria-label="anchor" href="#how-it-works"></a></h2>
 
 
-<ol><li><p>Checks that every key, adjustment series, order and formula is valid.</p></li>
+<ol><li><p>Checks that every key and adjustment series is known, that every
+formula is one-sided, and that <code>order</code> holds finite whole numbers
+(checked only when <code>adjustment</code> is given).</p></li>
 <li><p>Crosses keys, series, orders and formulas into a grid.</p></li>
 <li><p>Drops, with a warning, candidates that cannot be fitted meaningfully:
 a uniform key with no adjustment, a uniform key with covariates, and an
-adjustment order outside its series.</p></li>
+adjustment order outside its series. Refuses if no candidate is left.</p></li>
 <li><p>Builds each candidate's <code>mrds</code> model string and its <code>model_id</code> label.</p></li>
-<li><p>Drops, with a warning, duplicate candidates.</p></li>
+<li><p>Drops, with a warning, candidates with a repeated <code>model_id</code>.</p></li>
 </ol></div>
     <div class="section level2">
     <h2 id="key-functions">Key functions<a class="anchor" aria-label="anchor" href="#key-functions"></a></h2>

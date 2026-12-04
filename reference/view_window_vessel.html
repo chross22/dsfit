@@ -108,7 +108,9 @@ from <code><a href="view_window.html">view_window()</a></code>, which watches a 
 
 <p>For a search radius \(r\), a search half-angle \(\theta\) measured from
 the bow, speed \(v\) and perpendicular distance \(x\):</p>
-<p>$$w(x) = \frac{\sqrt{r^2 - x^2} - x/\tan\theta}{v}$$</p><ol><li><p>The animal crosses the search radius when it is \(\sqrt{r^2 - x^2}\)
+<p>$$w(x) = \frac{\sqrt{r^2 - x^2} - x/\tan\theta}{v}$$</p><ol><li><p><code>radius</code>, <code>speed</code>, <code>angle</code> and <code>distance</code> must each have length 1 or a
+common length, as in <code><a href="availability.html">availability()</a></code>.</p></li>
+<li><p>The animal crosses the search radius when it is \(\sqrt{r^2 - x^2}\)
 ahead of the vessel (zero if \(x &gt; r\)).</p></li>
 <li><p>Its bearing passes the edge of the search angle when it is
 \(x/\tan\theta\) ahead. At <code>angle = 90</code> this is set to exactly zero

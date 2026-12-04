@@ -182,6 +182,20 @@
 <code>"auto"</code> is part of <code>fancyfx</code>’s argument vocabulary and arrives here routinely, since <code>plotEffects()</code> forwards its own unresolved defaults. <code><a href="https://rdrr.io/r/base/match.arg.html" class="external-link">match.arg()</a></code> rejects those outright, so the choices are resolved by hand.</li>
 </ul></div>
 <div class="section level3">
+<h3 id="third-audit-0-0-0-9000">Third audit (2026-12-01)<a class="anchor" aria-label="anchor" href="#third-audit-0-0-0-9000"></a></h3>
+<p>Three independent reviews; full list in <code>docs/02-code-guide.md</code>, Section 10.1.</p>
+<ul><li>
+<strong>Changes numbers.</strong> Script 05 takes availability on the trackline (or at <code>left</code>), where g(0) is defined. It used 500 m, which overstated availability by up to 13% and so understated abundance.</li>
+<li>A binned flatfile carrying <code>distance_source</code> now fits; every candidate failed. Binned data gets bin-midpoint distances, as <code>Distance::ds()</code> does.</li>
+<li>
+<code>truncation</code> or <code>left</code> inside a recorded bin is refused, with or without <code>breaks</code>; supplied <code>breaks</code> could previously fit an empty bin. Bin edges are compared with a tolerance at the limits too.</li>
+<li>
+<code><a href="../reference/diagnose_sweep.html">diagnose_sweep()</a></code>: the blind-spot check also requires the empty strip to be wider than chance (false warnings at 40 detections fall from 19% to 5%); a <code>left</code> short of the strip is warned about; the missing-covariate message says <code>mrds</code> refuses such fits.</li>
+<li>New refusals with messages naming the cause, in <code><a href="../reference/effect_estimates_ddf.html">effect_estimates_ddf()</a></code> (<code>model</code>, <code>level</code>, <code>at</code>), the view-window functions (uneven lengths), <code><a href="../reference/prepare_distance_data.html">prepare_distance_data()</a></code> (inverted bins, <code>NA</code> object IDs, a lone bin column, breaks past the limits) and <code><a href="../reference/sweep_models.html">sweep_models()</a></code> (repeated candidates). Tibbles no longer produce <code>mrds</code> warnings.</li>
+<li>Pipeline scripts 03 and 04 handle the uniform key, failed sweeps and binned goodness of fit.</li>
+<li>Tests: every component has regression tests, including end-to-end runs of the pipeline scripts; tests that could not fail now assert their behaviour.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="documentation-and-a-numbered-pipeline-0-0-0-9000">Documentation and a numbered pipeline (2026-11-12)<a class="anchor" aria-label="anchor" href="#documentation-and-a-numbered-pipeline-0-0-0-9000"></a></h3>
 <ul><li>Five numbered scripts in <code>inst/scripts/</code> run a basic analysis end to end: load, check, fit, plot, g(0). <code>docs/03-running-a-pipeline.md</code> walks through them, and the README lists them.</li>
 <li>Help pages rewritten in plainer language, each exported function with a “How it works” list of its steps. Internal functions have header comments and their bodies step comments. The getting-started vignette is a numbered walk-through of the same pipeline.</li>

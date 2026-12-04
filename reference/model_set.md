@@ -26,15 +26,15 @@ model_set(key = c("hn", "hr"), adjustment = NULL, order = NULL, formula = ~1)
 
 - order:
 
-  Integer vector of highest adjustment orders, one candidate per
-  element. Orders are cumulative, as in `Distance::ds()`: a candidate
-  carries every term of its series up to `order`. For example,
-  `order = 3` on `"hn"` with `"cos"` fits `adj.order = c(2, 3)`. Cosine
-  orders run 2, 3, 4, ... (1, 2, 3, ... for `"unif"`). Hermite and
-  polynomial orders run 4, 6, 8, ... (2, 4, 6, ... for `"unif"`). `NULL`
-  (default) gives the first term of the series only. An order outside
-  its series is dropped with a warning. Ignored when `adjustment` is
-  `NULL`.
+  Vector of finite whole numbers: the highest adjustment orders, one
+  candidate per element. Orders are cumulative, as in `Distance::ds()`:
+  a candidate carries every term of its series up to `order`. For
+  example, `order = 3` on `"hn"` with `"cos"` fits
+  `adj.order = c(2, 3)`. Cosine orders run 2, 3, 4, ... (1, 2, 3, ...
+  for `"unif"`). Hermite and polynomial orders run 4, 6, 8, ... (2, 4,
+  6, ... for `"unif"`). `NULL` (default) gives the first term of the
+  series only. An order outside its series is dropped with a warning.
+  Ignored when `adjustment` is `NULL`.
 
 - formula:
 
@@ -73,19 +73,21 @@ A tibble with one row per candidate and columns:
 
 ## How it works
 
-1.  Checks that every key, adjustment series, order and formula is
-    valid.
+1.  Checks that every key and adjustment series is known, that every
+    formula is one-sided, and that `order` holds finite whole numbers
+    (checked only when `adjustment` is given).
 
 2.  Crosses keys, series, orders and formulas into a grid.
 
 3.  Drops, with a warning, candidates that cannot be fitted
     meaningfully: a uniform key with no adjustment, a uniform key with
-    covariates, and an adjustment order outside its series.
+    covariates, and an adjustment order outside its series. Refuses if
+    no candidate is left.
 
 4.  Builds each candidate's `mrds` model string and its `model_id`
     label.
 
-5.  Drops, with a warning, duplicate candidates.
+5.  Drops, with a warning, candidates with a repeated `model_id`.
 
 ## Key functions
 

@@ -43,13 +43,13 @@ sweep_models(
 - left:
 
   Number. Left truncation distance, for a platform that cannot see
-  beneath itself. `NULL` (default) for none.
+  beneath itself. `NULL` (default) or 0 for none.
 
 - breaks:
 
-  Numeric vector of bin cutpoints, for binned data. `NULL` (default)
-  derives them from `distbegin` and `distend`. Ignored, with a warning,
-  for exact distances.
+  Numeric vector of bin cutpoints, for binned data, from `left` (or 0)
+  to `truncation`. `NULL` (default) derives them from `distbegin` and
+  `distend`. Ignored, with a warning, for exact distances.
 
 - quiet:
 
@@ -79,15 +79,16 @@ An object of class `dsfit_sweep`, a list with:
 
 ## How it works
 
-1.  Checks that `mrds` is installed, that `models` is a model set, and
-    that `truncation` is a single positive number.
+1.  Checks that `mrds` is installed, that `models` is a model set with
+    no repeated `model_id`, and that `truncation` is one positive finite
+    number.
 
 2.  Prepares the data with
     [`prepare_distance_data()`](https://camilleross.org/dsfit/reference/prepare_distance_data.md):
-    validates the distances, drops rows with no distance or outside the
+    checks the distances, drops rows with no distance or outside the
     truncation, and decides whether the fit is binned.
 
-3.  Warns if `left` is set and the model set contains the gamma key.
+3.  Warns if `left` is above 0 and the model set contains the gamma key.
 
 4.  Fits each candidate with
     [`mrds::ddf()`](https://rdrr.io/pkg/mrds/man/ddf.html). A candidate
@@ -135,14 +136,14 @@ The model converged; it just has no chi-square test.
 
 Distances from `STRIP` records are intervals and are fitted binned.
 Distances from angles or positions are exact. The two likelihoods
-differ, so their AICs are not comparable. Data containing both is
-refused; split it and run one sweep for each.
+differ, so their AICs are not comparable. Data containing both are
+refused. Split the data and run one sweep for each.
 
 ## Left truncation and the gamma key
 
 Both model a platform that cannot see directly beneath itself. Using
-both accounts for the blind spot twice, so setting `left` for a model
-set that contains the gamma key gives a warning.
+both accounts for the blind spot twice, so a `left` above 0 with a model
+set that contains the gamma key gives a warning. `left = 0` does not.
 
 ## Monotonicity constraint
 

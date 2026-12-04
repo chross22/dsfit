@@ -76,18 +76,19 @@ platform, year), and pass the result to <code><a href="g0.html">g0()</a></code>.
 
 <dl><dt id="arg-surface">surface<a class="anchor" aria-label="anchor" href="#arg-surface"></a></dt>
 <dd><p>Numeric. Mean surfacing interval, in seconds. Must be
-positive. A vector gives one result per element.</p></dd>
+positive or <code>NA</code>. A vector gives one result per element.</p></dd>
 
 
 <dt id="arg-dive">dive<a class="anchor" aria-label="anchor" href="#arg-dive"></a></dt>
-<dd><p>Numeric. Mean diving interval, in seconds. Must be positive.
-Length 1 or the length of the longest input.</p></dd>
+<dd><p>Numeric. Mean diving interval, in seconds. Must be positive or
+<code>NA</code>. Length 1 or the length of the longest input.</p></dd>
 
 
 <dt id="arg-window">window<a class="anchor" aria-label="anchor" href="#arg-window"></a></dt>
 <dd><p>Numeric. Time the animal is in view, in seconds. Must not be
-negative. Derive it with <code><a href="view_window_aerial.html">view_window_aerial()</a></code>, <code><a href="view_window_vessel.html">view_window_vessel()</a></code> or
-<code><a href="view_window.html">view_window()</a></code>. Length 1 or the length of the longest input.</p></dd>
+negative; <code>NA</code> is allowed. Derive it with <code><a href="view_window_aerial.html">view_window_aerial()</a></code>,
+<code><a href="view_window_vessel.html">view_window_vessel()</a></code> or <code><a href="view_window.html">view_window()</a></code>. Length 1 or the length of the
+longest input.</p></dd>
 
 
 <dt id="arg-se-surface-se-dive">se_surface, se_dive<a class="anchor" aria-label="anchor" href="#arg-se-surface-se-dive"></a></dt>
@@ -116,7 +117,8 @@ result. Must have the same length as the result. Stored as character.</p></dd>
 <dd><p>Always <code>"availability"</code>.</p></dd>
 
 <dt>value</dt>
-<dd><p>Availability, between 0 and 1.</p></dd>
+<dd><p>Availability, between 0 and 1, or <code>NA</code> where an input is
+<code>NA</code>.</p></dd>
 
 <dt>se</dt>
 <dd><p>Standard error of <code>value</code>, or <code>NA</code> without <code>se_surface</code> and
@@ -150,7 +152,8 @@ at the surface. As \(w\) grows, \(a\) approaches 1. The middle term is
 the chance that an animal that was submerged when the window opened
 surfaces before it closes.</p><ol><li><p>The inputs are checked and recycled to a common length. Each must have
 length 1 or the common length.</p></li>
-<li><p><code>surface</code> and <code>dive</code> must be positive and <code>window</code> must not be negative.</p></li>
+<li><p><code>surface</code> and <code>dive</code> must be positive and <code>window</code> must not be negative.
+<code>NA</code> is allowed, including a bare logical <code>NA</code>, and gives an <code>NA</code> row.</p></li>
 <li><p><code>se_surface</code> and <code>se_dive</code> must be given together or not at all.</p></li>
 <li><p>\(a\) is computed for each element.</p></li>
 <li><p>If standard errors were given, the standard error of \(a\) is computed

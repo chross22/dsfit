@@ -38,8 +38,8 @@ view_window_aerial(trackline, speed, angle = NULL, slope = NULL, distance = 0)
 
 - distance:
 
-  Numeric. Perpendicular distance, in metres. Default `0`. Must not be
-  negative.
+  Numeric. Perpendicular distance, in metres. Default `0`, the
+  trackline, where g(0) is defined. Must not be negative.
 
 ## Value
 
@@ -57,12 +57,16 @@ A point at perpendicular distance \\x\\ enters the wedge \\x
 \tan\theta\\ ahead of abeam and leaves \\x \tan\theta\\ behind, so it is
 in view for an extra \\2 x \tan\theta\\ of track.
 
-1.  Exactly one of `angle` and `slope` must be given.
+1.  `trackline`, `speed` and `distance` must each have length 1 or a
+    common length, as in
+    [`availability()`](https://camilleross.org/dsfit/reference/availability.md).
 
-2.  If `angle` is given, the slope is computed as \\2 \tan\theta / v\\
+2.  Exactly one of `angle` and `slope` must be given.
+
+3.  If `angle` is given, the slope is computed as \\2 \tan\theta / v\\
     seconds per metre.
 
-3.  The window is `trackline + distance * slope`.
+4.  The window is `trackline + distance * slope`.
 
 ## Calibrating the inputs
 

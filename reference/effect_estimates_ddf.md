@@ -42,7 +42,9 @@ effect_estimates_ddf(
 
   A fitted `ddf` object, from
   [`mrds::ddf()`](https://rdrr.io/pkg/mrds/man/ddf.html) or
-  [`sweep_models()`](https://camilleross.org/dsfit/reference/sweep_models.md).
+  [`sweep_models()`](https://camilleross.org/dsfit/reference/sweep_models.md)
+  (for example `sw$fits[["hn"]]`). `NULL`, which a failed or misnamed
+  candidate gives, is an error.
 
 - var:
 
@@ -62,7 +64,8 @@ effect_estimates_ddf(
 
 - level:
 
-  Confidence level, used only when `interval = "ci"`.
+  Confidence level: a single number in (0, 1). Always checked; used only
+  when `interval = "ci"`.
 
 - n:
 
@@ -71,7 +74,11 @@ effect_estimates_ddf(
 - at:
 
   Named list of covariate values to fix, or `NULL` (default) to average
-  over the observed covariate values.
+  over the observed covariate values. Each name must be a covariate in
+  the model's formula; a column in the data but not the formula is an
+  error. Each value must be a single value: a number for a numeric
+  covariate, or one of the observed levels for a factor or character
+  one.
 
 - ...:
 
@@ -88,15 +95,17 @@ specifies.
 
 ## How it works
 
-1.  `interval` and `scale` are checked. `"auto"` becomes `"se"`, and
-    `"cri"` is refused.
+1.  The arguments are checked. `interval = "auto"` becomes `"se"`, and
+    `"cri"` is refused. `model` must be a fitted `ddf` object; `NULL` is
+    refused by name. `level` must be a single number in (0, 1).
 
 2.  `var` is checked: only `"distance"` is accepted.
 
 3.  A grid of `n` distances is built from the left truncation distance
     (0 if none) to the right truncation width.
 
-4.  If `at` is given, the named covariates are set to those values.
+4.  If `at` is given, each named covariate is set to its value for every
+    detection. The checks are listed under `at` below.
 
 5.  \\g(x)\\ is evaluated at every grid distance for every observed
     covariate combination, and the curves are averaged.
@@ -105,8 +114,8 @@ specifies.
     from the fitted parameters and their inverse Hessian.
 
 7.  The lower and upper bounds are the estimate minus and plus one
-    standard error (`"se"`) or a normal quantile times it (`"ci"`),
-    clamped to `[0, 1]`.
+    standard error (`"se"`) or a normal quantile times it (`"ci"`). They
+    are clamped to `[0, 1]`, but never moved past the estimate.
 
 ## What the curve is
 
@@ -122,11 +131,11 @@ detection function's fit.
 A model with detection covariates has one \\g(x)\\ per covariate
 combination. This function averages those curves over the covariate
 values of the detected animals. It does not evaluate one curve at the
-mean covariate values, which is a different and less meaningful
-quantity.
+mean covariate values, which is a different quantity.
 
 `at` fixes named covariates at chosen values. Covariates not named in
-`at` are still averaged over their observed values.
+`at` are still averaged over their observed values. To compare curves at
+several values, call the function once per value.
 
 ## Relation to `esw` and average detection probability
 
@@ -143,7 +152,8 @@ For a covariate model the two differ slightly. `mrds` reports
 weights each animal by the inverse of its own detection probability.
 This curve is the plain mean over the detected animals, \\(1/n) \sum g(x
 \mid z_i)\\, which is the right curve to compare with a histogram of
-their distances. On the package's covariate test fixture (half-normal,
+their distances. On the package's covariate test data
+(`covariate_data()` in `tests/testthat/helper-fixtures.R`, half-normal,
 `~bf`, width 400) the plain mean is 0.401 and `average.p` is 0.388, a
 difference of 3.5%. The area under this curve therefore does not
 reproduce `esw` exactly for a covariate model.
@@ -154,8 +164,10 @@ reproduce `esw` exactly for a covariate model.
 uncertainty comes from theirs. The Jacobian of \\g\\ with respect to the
 parameters is computed numerically and combined with the inverse Hessian
 (the delta method). Bounds are clamped to `[0, 1]`, so a bound at 0 or 1
-is a limit, not an estimate. If the Hessian cannot be inverted, a
-warning is given and the bounds are `NA`.
+is a limit, not an estimate. An adjustment model fitted without a
+monotonicity constraint can put \\g(x)\\ above 1; the band then still
+contains the curve. If the Hessian cannot be inverted, a warning is
+given and the bounds are `NA`.
 
 `fancyfx` sends models it does not recognise to `marginaleffects`, which
 finds no predictors in a `ddf` object. This method is what lets a `ddf`

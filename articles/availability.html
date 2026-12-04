@@ -151,7 +151,8 @@ therefore raises availability.</p>
 <h3 id="the-time-in-view-window">1.2 The time-in-view window<a class="anchor" aria-label="anchor" href="#the-time-in-view-window"></a>
 </h3>
 <p>The window depends on the platform’s field of view. dsfit provides
-two geometric models.</p>
+three geometric models: an aircraft’s side window, a circular view, and
+a ship’s forward search arc.</p>
 <p><code><a href="../reference/view_window_aerial.html">view_window_aerial()</a></code> is for an aircraft. The observer’s
 field of view is a wedge running forward and aft of the aircraft. An
 animal farther from the trackline stays in the wedge longer, so the
@@ -167,8 +168,19 @@ crossed along a chord:</p>
 <pre><code>  w(x) = 2 · sqrt(r² − x²) / v</code></pre>
 <p>This window <strong>decreases</strong> with distance and is zero at
 the edge of view. Using it for an aircraft reverses the direction of the
-distance effect. Both are approximations. A measured window, like Ganley
-et al.’s, is better than either.</p>
+distance effect.</p>
+<p><code><a href="../reference/view_window_vessel.html">view_window_vessel()</a></code> (also
+<code><a href="../reference/view_window_vessel.html">view_window_ship()</a></code>) is for a ship searching a forward arc
+of half-angle θ from the bow, out to radius r. An animal is in view from
+where it crosses the search radius until its bearing passes the edge of
+the arc:</p>
+<pre><code>  w(x) = (sqrt(r² − x²) − x / tan(θ)) / v</code></pre>
+<p>With a full forward search (θ = 90°) this is half of
+<code><a href="../reference/view_window.html">view_window()</a></code>: the half of the chord behind the beam is
+never searched.</p>
+<p>All three are approximations. A measured window, like Ganley et
+al.’s, is better than any of them. For g(0), take the window at the
+trackline (or at <code>left</code>), where g(0) is defined.</p>
 <p>The examples in this vignette use <code><a href="../reference/view_window.html">view_window()</a></code> with
 invented intervals, so they demonstrate the functions rather than any
 real platform.</p>
@@ -206,7 +218,11 @@ error.</p>
 <p><code><a href="../reference/availability.html">availability()</a></code> returns a table with columns
 <code>key</code>, <code>component</code>, <code>value</code> and
 <code>se</code>. This is the format <code><a href="../reference/g0.html">g0()</a></code> takes, so
-availability and perception rows can be stacked.</p>
+availability and perception rows can be stacked. A missing input
+(<code>NA</code>) gives an <code>NA</code> row. <code>surface</code>,
+<code>dive</code> and <code>window</code> must each have length 1 or a
+common length; the <code>view_window</code> functions apply the same
+rule to their arguments.</p>
 <p>Availability is a fixed function of its inputs, so its uncertainty
 comes from them. Pass <code>se_surface</code> and <code>se_dive</code>
 and the standard errors are propagated by the delta method.</p>
@@ -331,7 +347,7 @@ truncation, and model-set expansion. It never calls
 function whose scale decreases with Beaufort sea state, plus 20 rows
 with no distance. Rows with no distance record samples with no
 detections.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">300</span></span>
 <span><span class="va">detections</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
@@ -341,7 +357,7 @@ detections.</p>
 <span><span class="va">detections</span><span class="op">$</span><span class="va">distance</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">0</span>, <span class="fl">900</span> <span class="op">-</span> <span class="fl">90</span> <span class="op">*</span> <span class="va">detections</span><span class="op">$</span><span class="va">beaufort</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">detections</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="va">detections</span>,</span>
 <span>                    <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>object <span class="op">=</span> <span class="va">n</span> <span class="op">+</span> <span class="fl">1</span><span class="op">:</span><span class="fl">20</span>, beaufort <span class="op">=</span> <span class="cn">NA</span>, distance <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/diagnose_sweep.html">diagnose_sweep</a></span><span class="op">(</span><span class="va">detections</span>, <span class="fu"><a href="../reference/model_set.html">model_set</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"hn"</span>, <span class="st">"hr"</span><span class="op">)</span><span class="op">)</span>, truncation <span class="op">=</span> <span class="fl">2500</span><span class="op">)</span></span>
 <span><span class="co">#&gt; dsfit sweep diagnosis</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -373,7 +389,9 @@ inside <code>mrds</code>, or not at all:</p>
 <li>a covariate formula naming a column that is not in the data;</li>
 <li>a truncation that drops most of the data, which usually means a
 units mismatch;</li>
-<li>a covariate that is constant or has missing values;</li>
+<li>a covariate that is constant or has missing values
+(<code>mrds</code> refuses a fit with missing covariate values, so the
+candidates using it would fail);</li>
 <li>a model set that handles the blind spot twice (gamma key with
 <code>left</code>).</li>
 </ul>
@@ -381,20 +399,24 @@ units mismatch;</li>
 as a <code>note</code>, not a warning. A single-observer survey is not
 misconfigured, and warning on every such dataset would hide the real
 problems.</p>
-<p>The blind-spot check asks two questions. First, is the gap between
-the trackline and the nearest detection wide compared with the
-truncation distance? Second, does the number of detections start
-abruptly at the edge of the gap, or rise gradually? An abrupt start
-indicates a hard cutoff, which no key function can fit, including gamma;
-left truncation is then the right treatment. A gradual rise is the shape
-the gamma key is for.</p>
+<p>The blind-spot check asks three questions. First, is the gap between
+the trackline and the nearest detection wider than 2% of the truncation
+distance? Second, is it wider than chance would give, judged against the
+gaps between the next ten detections (exact distances only)? Only a gap
+that passes both is reported as a blind spot. Third, does the number of
+detections start abruptly at the edge of the gap, or rise gradually? An
+abrupt start indicates a hard cutoff, which no key function can fit,
+including gamma; left truncation is then the right treatment. A gradual
+rise is the shape the gamma key is for. A <code>left</code> set well
+short of the gap is warned about, because the rest of the empty strip is
+still inside the fit.</p>
 </div>
 <div class="section level2">
 <h2 id="what-the-data-can-support">3. What the data can support<a class="anchor" aria-label="anchor" href="#what-the-data-can-support"></a>
 </h2>
 <p><code><a href="../reference/detection_structure.html">detection_structure()</a></code> reports which analyses a table of
 detections supports, before anything is fitted.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/detection_structure.html">detection_structure</a></span><span class="op">(</span><span class="va">detections</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;dsfit_structure&gt;</span></span>
 <span><span class="co">#&gt;   320 rows, 300 exact distances</span></span>
@@ -432,7 +454,7 @@ calls, enforces the checks with errors.</p>
 </h2>
 <p><code><a href="../reference/g0.html">g0()</a></code> combines the components by multiplying them and
 propagates their standard errors.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">avail</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/availability.html">availability</a></span><span class="op">(</span></span>
 <span>  surface    <span class="op">=</span> <span class="va">example_dive_intervals</span><span class="op">$</span><span class="va">surface</span>,</span>
 <span>  dive       <span class="op">=</span> <span class="va">example_dive_intervals</span><span class="op">$</span><span class="va">dive</span>,</span>
@@ -475,7 +497,7 @@ abundance. The correction is applied where abundance is calculated.
 <p><strong>No silent default of 1.</strong> A missing component is
 named in a warning when the object is built, and every time it
 prints:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/g0.html">g0</a></span><span class="op">(</span><span class="va">avail</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;dsfit_g0&gt;</span></span>
 <span><span class="co">#&gt;   assumed 1:   perception</span></span>
@@ -520,7 +542,7 @@ noting that this may have biased their density estimates.</p>
 <p><code>source</code> is printed with every <code><a href="../reference/g0.html">g0()</a></code> result,
 as in the output above. A component without one is shown as
 <code>source not recorded</code>:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">avail</span><span class="op">$</span><span class="va">source</span> <span class="op">&lt;-</span> <span class="cn">NULL</span></span>
 <span><span class="fu"><a href="../reference/g0.html">g0</a></span><span class="op">(</span><span class="va">avail</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;dsfit_g0&gt;</span></span>

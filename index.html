@@ -82,7 +82,7 @@
 <div class="section level2">
 <h2 id="pipeline">Pipeline<a class="anchor" aria-label="anchor" href="#pipeline"></a>
 </h2>
-<p>A basic analysis is five numbered scripts, installed with the package. Each reads the previous step’s output from <code>dsfit-output/</code>.</p>
+<p>A basic analysis is five numbered scripts, installed with the package. Each reads earlier steps’ output from <code>dsfit-output/</code>.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -111,7 +111,7 @@
 </tr>
 <tr>
 <td><code>05-g0-correction.R</code></td>
-<td>Build the g(0) correction for the abundance step</td>
+<td>Build the g(0) correction, with the time in view at the trackline</td>
 </tr>
 </tbody>
 </table>
@@ -119,7 +119,7 @@
 <code class="sourceCode R"><span><span class="va">scripts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"scripts"</span>, package <span class="op">=</span> <span class="st">"dsfit"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.copy</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">scripts</span>, full.names <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="st">"."</span><span class="op">)</span></span>
 <span><span class="kw">for</span> <span class="op">(</span><span class="va">f</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="st">"."</span>, pattern <span class="op">=</span> <span class="st">"^0[1-5].*\\.R$"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="va">f</span><span class="op">)</span></span></code></pre></div>
-<p>They run as shipped on simulated data. Edit the Settings block at the top of each for real data. Step by step: <a href="docs/03-running-a-pipeline.html">docs/03-running-a-pipeline.md</a>.</p>
+<p>They run as shipped on simulated data. Edit the Settings block at the top of each for real data. Step by step, including binned data and the uniform key: <a href="docs/03-running-a-pipeline.html">docs/03-running-a-pipeline.md</a>.</p>
 <p>The sections below are the same steps as single function calls.</p>
 </div>
 <div class="section level2">
@@ -156,7 +156,7 @@
 <span><span class="va">sw</span></span>
 <span><span class="fu"><a href="reference/selection_table.html">selection_table</a></span><span class="op">(</span><span class="va">sw</span><span class="op">)</span></span>
 <span><span class="va">sw</span><span class="op">$</span><span class="va">fits</span><span class="op">[[</span><span class="st">"hn"</span><span class="op">]</span><span class="op">]</span>     <span class="co"># the mrds fit</span></span></code></pre></div>
-<p><code>truncation</code> is required. <code>left =</code> sets left truncation.</p>
+<p><code>truncation</code> is required. <code>left =</code> sets left truncation. A failed candidate’s slot in <code>sw$fits</code> is <code>NULL</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="model-sets">Model sets<a class="anchor" aria-label="anchor" href="#model-sets"></a>
@@ -191,6 +191,7 @@
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">est</span><span class="op">$</span><span class="va">.x</span>, <span class="va">est</span><span class="op">$</span><span class="va">.estimate</span>, type <span class="op">=</span> <span class="st">"l"</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="reference/effect_estimates_ddf.html">effect_estimates_ddf</a></span><span class="op">(</span><span class="va">sw_cov</span><span class="op">$</span><span class="va">fits</span><span class="op">[[</span><span class="st">"hn beaufort"</span><span class="op">]</span><span class="op">]</span>, at <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>beaufort <span class="op">=</span> <span class="fl">4</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><code>at</code> takes one value per covariate, and only covariates in the model’s formula.</p>
 </div>
 <div class="section level2">
 <h2 id="binned-distances">Binned distances<a class="anchor" aria-label="anchor" href="#binned-distances"></a>
@@ -200,6 +201,7 @@
 <span><span class="va">binned</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">binned</span>, distend <span class="op">=</span> <span class="va">distbegin</span> <span class="op">+</span> <span class="fl">100</span>, distance <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="reference/sweep_models.html">sweep_models</a></span><span class="op">(</span><span class="va">binned</span><span class="op">[</span><span class="va">binned</span><span class="op">$</span><span class="va">distend</span> <span class="op">&lt;=</span> <span class="fl">400</span>, <span class="op">]</span>, <span class="fu"><a href="reference/model_set.html">model_set</a></span><span class="op">(</span><span class="st">"hn"</span><span class="op">)</span>, truncation <span class="op">=</span> <span class="fl">400</span><span class="op">)</span></span></code></pre></div>
+<p><code>truncation</code> and <code>left</code> must fall on bin edges. Goodness of fit is <code>chisq_p</code>. The fits carry each bin’s midpoint as <code>distance</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="availability-and-g0">Availability and g(0)<a class="anchor" aria-label="anchor" href="#availability-and-g0"></a>

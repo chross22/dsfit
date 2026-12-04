@@ -436,14 +436,18 @@ that does not improve AIC.</p>
 <h2 id="plotting-the-chosen-detection-function">6. Plotting the chosen detection function<a class="anchor" aria-label="anchor" href="#plotting-the-chosen-detection-function"></a>
 </h2>
 <p>The fitted models are stored in <code>sw$fits</code>, named by
-<code>model_id</code>. dsfit provides an <code>effect_estimates()</code>
-method for these fits so that <a href="https://github.com/chross22/fancyfx" class="external-link">fancyfx</a> can plot them.
-The plot shows the fitted g(x) with a delta-method standard-error band,
-over a rug of the observed distances.</p>
+<code>model_id</code>; a failed candidate’s entry is <code>NULL</code>.
+dsfit provides an <code>effect_estimates()</code> method for these fits
+so that <a href="https://github.com/chross22/fancyfx" class="external-link">fancyfx</a> can
+plot them. The plot shows the fitted g(x) with a delta-method
+standard-error band, over a rug of the observed distances.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">fancyfx</span><span class="fu">::</span><span class="fu"><a href="https://camilleross.org/fancyfx/reference/plotEffects.html" class="external-link">plotEffects</a></span><span class="op">(</span><span class="va">sw</span><span class="op">$</span><span class="va">fits</span><span class="op">[[</span><span class="st">"hn"</span><span class="op">]</span><span class="op">]</span>, dat <span class="op">=</span> <span class="va">detections</span>, var <span class="op">=</span> <span class="st">"distance"</span><span class="op">)</span></span></code></pre></div>
 <p>To get the curve as a data frame instead, use
-<code><a href="../reference/effect_estimates_ddf.html">effect_estimates_ddf()</a></code>.</p>
+<code><a href="../reference/effect_estimates_ddf.html">effect_estimates_ddf()</a></code>. Its <code>at</code> argument fixes
+a covariate at one value, for example
+<code>at = list(beaufort = 4)</code>; the name must be a covariate in
+the model’s formula.</p>
 <p>For a covariate model, the area under the plotted curve does not
 exactly equal the <code>esw</code> in the table. The curve is the plain
 mean of g(x) over the detected animals. <code>mrds</code> computes
@@ -517,8 +521,10 @@ months.</p>
 <p><code><a href="../reference/availability.html">availability()</a></code> computes availability from mean surfacing
 and diving intervals and a time-in-view window. The window here is from
 <code><a href="../reference/view_window_aerial.html">view_window_aerial()</a></code>, which models an aircraft’s field of
-view; at the trackline it is 51.22 s. The intervals are Ganley et al.’s
-means. The standard errors are for illustration.</p>
+view. It is taken at the trackline (the default
+<code>distance = 0</code>), where g(0) is defined: 51.22 s. The
+intervals are Ganley et al.’s means. The standard errors are for
+illustration.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">avail</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/availability.html">availability</a></span><span class="op">(</span></span>
 <span>  surface    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">48</span>, <span class="fl">226</span>, <span class="fl">67</span>, <span class="fl">801</span><span class="op">)</span>,   <span class="co"># mean surfacing interval, seconds</span></span>

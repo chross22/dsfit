@@ -292,8 +292,9 @@ not improve AIC.
 
 ## 6. Plotting the chosen detection function
 
-The fitted models are stored in `sw$fits`, named by `model_id`. dsfit
-provides an `effect_estimates()` method for these fits so that
+The fitted models are stored in `sw$fits`, named by `model_id`; a failed
+candidate’s entry is `NULL`. dsfit provides an `effect_estimates()`
+method for these fits so that
 [fancyfx](https://github.com/chross22/fancyfx) can plot them. The plot
 shows the fitted g(x) with a delta-method standard-error band, over a
 rug of the observed distances.
@@ -305,6 +306,9 @@ fancyfx::plotEffects(sw$fits[["hn"]], dat = detections, var = "distance")
 
 To get the curve as a data frame instead, use
 [`effect_estimates_ddf()`](https://camilleross.org/dsfit/reference/effect_estimates_ddf.md).
+Its `at` argument fixes a covariate at one value, for example
+`at = list(beaufort = 4)`; the name must be a covariate in the model’s
+formula.
 
 For a covariate model, the area under the plotted curve does not exactly
 equal the `esw` in the table. The curve is the plain mean of g(x) over
@@ -361,8 +365,9 @@ months.
 computes availability from mean surfacing and diving intervals and a
 time-in-view window. The window here is from
 [`view_window_aerial()`](https://camilleross.org/dsfit/reference/view_window_aerial.md),
-which models an aircraft’s field of view; at the trackline it is 51.22
-s. The intervals are Ganley et al.’s means. The standard errors are for
+which models an aircraft’s field of view. It is taken at the trackline
+(the default `distance = 0`), where g(0) is defined: 51.22 s. The
+intervals are Ganley et al.’s means. The standard errors are for
 illustration.
 
 ``` r

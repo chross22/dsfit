@@ -45,7 +45,9 @@ perpendicular distance \\x\\ is crossed along a chord of length
 \$\$w(x) = \frac{2\sqrt{r^2 - x^2}}{v}\$\$
 
 The window is widest on the trackline, shrinks with distance, and is `0`
-beyond the radius.
+beyond the radius. `radius`, `speed` and `distance` must each have
+length 1 or a common length, as in
+[`availability()`](https://camilleross.org/dsfit/reference/availability.md).
 
 ## Which platform this fits
 

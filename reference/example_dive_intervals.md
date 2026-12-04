@@ -17,7 +17,7 @@ A tibble with 6 rows and 5 columns:
 
 - month:
 
-  Month, as an ordered factor from December to May.
+  Month, as a factor with levels December to May.
 
 - surface:
 

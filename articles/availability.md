@@ -74,8 +74,9 @@ therefore raises availability.
 
 ### 1.2 The time-in-view window
 
-The window depends on the platform’s field of view. dsfit provides two
-geometric models.
+The window depends on the platform’s field of view. dsfit provides three
+geometric models: an aircraft’s side window, a circular view, and a
+ship’s forward search arc.
 
 [`view_window_aerial()`](https://camilleross.org/dsfit/reference/view_window_aerial.md)
 is for an aircraft. The observer’s field of view is a wedge running
@@ -98,8 +99,23 @@ is for a circular viewing area of radius r crossed along a chord:
 
 This window **decreases** with distance and is zero at the edge of view.
 Using it for an aircraft reverses the direction of the distance effect.
-Both are approximations. A measured window, like Ganley et al.’s, is
-better than either.
+
+[`view_window_vessel()`](https://camilleross.org/dsfit/reference/view_window_vessel.md)
+(also
+[`view_window_ship()`](https://camilleross.org/dsfit/reference/view_window_vessel.md))
+is for a ship searching a forward arc of half-angle θ from the bow, out
+to radius r. An animal is in view from where it crosses the search
+radius until its bearing passes the edge of the arc:
+
+      w(x) = (sqrt(r² − x²) − x / tan(θ)) / v
+
+With a full forward search (θ = 90°) this is half of
+[`view_window()`](https://camilleross.org/dsfit/reference/view_window.md):
+the half of the chord behind the beam is never searched.
+
+All three are approximations. A measured window, like Ganley et al.’s,
+is better than any of them. For g(0), take the window at the trackline
+(or at `left`), where g(0) is defined.
 
 The examples in this vignette use
 [`view_window()`](https://camilleross.org/dsfit/reference/view_window.md)
@@ -137,7 +153,10 @@ more than a factor of two, and model selection cannot reveal the error.
 [`availability()`](https://camilleross.org/dsfit/reference/availability.md)
 returns a table with columns `key`, `component`, `value` and `se`. This
 is the format [`g0()`](https://camilleross.org/dsfit/reference/g0.md)
-takes, so availability and perception rows can be stacked.
+takes, so availability and perception rows can be stacked. A missing
+input (`NA`) gives an `NA` row. `surface`, `dive` and `window` must each
+have length 1 or a common length; the `view_window` functions apply the
+same rule to their arguments.
 
 Availability is a fixed function of its inputs, so its uncertainty comes
 from them. Pass `se_surface` and `se_dive` and the standard errors are
@@ -255,20 +274,26 @@ It reports problems that would otherwise appear as an error from inside
 - a covariate formula naming a column that is not in the data;
 - a truncation that drops most of the data, which usually means a units
   mismatch;
-- a covariate that is constant or has missing values;
+- a covariate that is constant or has missing values (`mrds` refuses a
+  fit with missing covariate values, so the candidates using it would
+  fail);
 - a model set that handles the blind spot twice (gamma key with `left`).
 
 Missing structure, such as having only one observer team, is reported as
 a `note`, not a warning. A single-observer survey is not misconfigured,
 and warning on every such dataset would hide the real problems.
 
-The blind-spot check asks two questions. First, is the gap between the
-trackline and the nearest detection wide compared with the truncation
-distance? Second, does the number of detections start abruptly at the
-edge of the gap, or rise gradually? An abrupt start indicates a hard
-cutoff, which no key function can fit, including gamma; left truncation
-is then the right treatment. A gradual rise is the shape the gamma key
-is for.
+The blind-spot check asks three questions. First, is the gap between the
+trackline and the nearest detection wider than 2% of the truncation
+distance? Second, is it wider than chance would give, judged against the
+gaps between the next ten detections (exact distances only)? Only a gap
+that passes both is reported as a blind spot. Third, does the number of
+detections start abruptly at the edge of the gap, or rise gradually? An
+abrupt start indicates a hard cutoff, which no key function can fit,
+including gamma; left truncation is then the right treatment. A gradual
+rise is the shape the gamma key is for. A `left` set well short of the
+gap is warned about, because the rest of the empty strip is still inside
+the fit.
 
 ## 3. What the data can support
 

@@ -32,11 +32,12 @@ An object of class `dsfit_structure`, a list with:
 
 - `summary`:
 
-  A list: `n` (rows), `n_distances` (non-missing distances), `type`
-  (`"exact"`, `"binned"`, `"both"` or `"none"`), `covariates` (candidate
-  covariate names), `duplicates` (named list of column-name pairs naming
-  one variable) and `nearest` (smallest distance, or smallest
-  `distbegin` for binned data; `NA` if none).
+  A list: `n` (rows), `n_distances` (non-missing distances; the exact
+  ones when both types are present), `type` (`"exact"`, `"binned"`,
+  `"both"` or `"none"`), `covariates` (candidate covariate names),
+  `duplicates` (named list of the columns that name one variable) and
+  `nearest` (smallest `distance`, or smallest `distbegin` for binned
+  data; `NA` if none).
 
 ## How it works
 
@@ -44,11 +45,14 @@ An object of class `dsfit_structure`, a list with:
     `"binned"` (a non-missing `distbegin`, with `distend` present),
     `"both"` or `"none"`.
 
-2.  Answer seven questions, one row each (table below).
+2.  Answer the first four questions: fitting a detection function, the
+    two goodness-of-fit tests, and covariate models (table below).
 
-3.  Find columns that name the same variable twice (see below).
+3.  Find columns that name the same variable (see below).
 
-4.  Record the nearest detection distance, where a blind spot beneath
+4.  Answer the last three: perception bias, availability and group size.
+
+5.  Record the nearest detection distance, where a blind spot beneath
     the platform would show.
 
 The seven checks, in the order they appear in `table`:
@@ -81,6 +85,8 @@ This function states that limit explicitly.
 
 A column is a candidate covariate if all of the following hold:
 
+- It has a name. An unnamed column cannot be put in a formula.
+
 - It is not a structural column: `object`, `distance`, `distbegin`,
   `distend`, `observer`, `detected`, `size`, `Region.Label`, `Area`,
   `Sample.Label`, `Effort`, `detected_by`, `sample`, `distance_source`,
@@ -97,8 +103,9 @@ A column is a candidate covariate if all of the following hold:
 
 Candidates that NARWC records once per survey leg (sea state,
 visibility, glare, altitude, platform) are listed as survey conditions.
-The NARWC vocabulary comes from the `narwcr` package when it is
-installed. Without it, only the structural names above are used.
+The NARWC vocabulary (per-sighting columns, per-leg columns and aliases)
+comes from the `narwcr` package when it is installed. Without it, only
+the structural names above are used, and no aliases are resolved.
 
 ## Duplicate columns
 
