@@ -16,14 +16,15 @@ availability(
 }
 \arguments{
 \item{surface}{Numeric. Mean surfacing interval, in seconds. Must be
-positive. A vector gives one result per element.}
+positive or \code{NA}. A vector gives one result per element.}
 
-\item{dive}{Numeric. Mean diving interval, in seconds. Must be positive.
-Length 1 or the length of the longest input.}
+\item{dive}{Numeric. Mean diving interval, in seconds. Must be positive or
+\code{NA}. Length 1 or the length of the longest input.}
 
 \item{window}{Numeric. Time the animal is in view, in seconds. Must not be
-negative. Derive it with \code{\link[=view_window_aerial]{view_window_aerial()}}, \code{\link[=view_window_vessel]{view_window_vessel()}} or
-\code{\link[=view_window]{view_window()}}. Length 1 or the length of the longest input.}
+negative; \code{NA} is allowed. Derive it with \code{\link[=view_window_aerial]{view_window_aerial()}},
+\code{\link[=view_window_vessel]{view_window_vessel()}} or \code{\link[=view_window]{view_window()}}. Length 1 or the length of the
+longest input.}
 
 \item{se_surface, se_dive}{Numeric or \code{NULL} (default). Standard errors of
 \code{surface} and \code{dive}, in seconds. Give both or neither: propagating one
@@ -41,7 +42,8 @@ A tibble with one row per element of the longest input, and columns:
 \describe{
 \item{key}{The label from \code{key}, or \code{NA}.}
 \item{component}{Always \code{"availability"}.}
-\item{value}{Availability, between 0 and 1.}
+\item{value}{Availability, between 0 and 1, or \code{NA} where an input is
+\code{NA}.}
 \item{se}{Standard error of \code{value}, or \code{NA} without \code{se_surface} and
 \code{se_dive}.}
 }
@@ -80,6 +82,7 @@ surfaces before it closes.
 \item The inputs are checked and recycled to a common length. Each must have
 length 1 or the common length.
 \item \code{surface} and \code{dive} must be positive and \code{window} must not be negative.
+\code{NA} is allowed, including a bare logical \code{NA}, and gives an \code{NA} row.
 \item \code{se_surface} and \code{se_dive} must be given together or not at all.
 \item \eqn{a} is computed for each element.
 \item If standard errors were given, the standard error of \eqn{a} is computed

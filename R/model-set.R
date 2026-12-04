@@ -5,13 +5,15 @@
 #' [sweep_models()] to fit them all.
 #'
 #' @section How it works:
-#' 1. Checks that every key, adjustment series, order and formula is valid.
+#' 1. Checks that every key and adjustment series is known, that every
+#'    formula is one-sided, and that `order` holds finite whole numbers
+#'    (checked only when `adjustment` is given).
 #' 2. Crosses keys, series, orders and formulas into a grid.
 #' 3. Drops, with a warning, candidates that cannot be fitted meaningfully:
 #'    a uniform key with no adjustment, a uniform key with covariates, and an
-#'    adjustment order outside its series.
+#'    adjustment order outside its series. Refuses if no candidate is left.
 #' 4. Builds each candidate's `mrds` model string and its `model_id` label.
-#' 5. Drops, with a warning, duplicate candidates.
+#' 5. Drops, with a warning, candidates with a repeated `model_id`.
 #'
 #' @section Key functions:
 #' \describe{
@@ -41,8 +43,8 @@
 #' @param adjustment Character vector of adjustment series: `"cos"` (cosine),
 #'   `"herm"` (Hermite polynomial) or `"poly"` (simple polynomial). One
 #'   candidate per series. `NULL` (default) fits no adjustment terms.
-#' @param order Integer vector of highest adjustment orders, one candidate per
-#'   element. Orders are cumulative, as in `Distance::ds()`: a candidate carries
+#' @param order Vector of finite whole numbers: the highest adjustment
+#'   orders, one candidate per element. Orders are cumulative, as in `Distance::ds()`: a candidate carries
 #'   every term of its series up to `order`. For example, `order = 3` on `"hn"`
 #'   with `"cos"` fits `adj.order = c(2, 3)`. Cosine orders run 2, 3, 4, ...
 #'   (1, 2, 3, ... for `"unif"`). Hermite and polynomial orders run 4, 6, 8, ...
@@ -121,7 +123,8 @@ model_set <- function(key = c("hn", "hr"), adjustment = NULL, order = NULL,
       ))
     }
     if (!is.null(order) &&
-        (!is.numeric(order) || anyNA(order) || any(order != round(order)))) {
+        (!is.numeric(order) || anyNA(order) || any(!is.finite(order)) ||
+         any(order != round(order)))) {
       rlang::abort("`order` must be whole numbers.")
     }
   }
@@ -237,9 +240,10 @@ model_set <- function(key = c("hn", "hr"), adjustment = NULL, order = NULL,
 }
 
 # Turn a formula into one line of text, e.g. `~wt_beaufort`.
-# Input: a formula. Returns: a length-1 character string. deparse() can split
-# a long formula over several strings, so they are pasted back together.
-deparse_formula <- function(f) paste(deparse(f), collapse = " ")
+# Input: a formula. Returns a length-1 character string. deparse() splits a
+# long formula over several indented strings; each is trimmed before they are
+# joined, so the result has no runs of spaces.
+deparse_formula <- function(f) paste(trimws(deparse(f)), collapse = " ")
 
 # Build the `dsmodel` formula string passed to mrds::ddf().
 # Inputs: key, adjustment series (or NA), the vector of adjustment orders, and

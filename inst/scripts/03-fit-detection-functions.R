@@ -14,11 +14,12 @@ library(dsfit)
 out_dir <- "dsfit-output"
 
 # Key functions: "hn" half-normal, "hr" hazard-rate, "gamma" (peak away from
-# the line, for a platform with a blind spot), "unif" (needs adjustments).
+# the line, for a platform with a blind spot), "unif" (uniform: fitted only
+# with adjustment terms, and never with covariates).
 keys <- c("hn", "hr")
 
-# Adjustment terms, fitted only without covariates. NULL for none, or e.g.
-# "cos" with orders up to 3: adjustment <- "cos"; order <- 2:3
+# Adjustment terms, fitted without covariates for every key in `keys`. NULL
+# for none, or e.g. cosine orders up to 3: adjustment <- "cos"; order <- 2:3
 adjustment <- NULL
 order <- NULL
 
@@ -38,11 +39,16 @@ combos <- unlist(
 )
 formulas <- c(list(~1), lapply(combos, reformulate))
 
-models <- model_set(key = keys, formula = formulas)
+# Covariate models for every key except "unif", which has no scale
+# parameter for covariates to act on.
+cov_keys <- setdiff(keys, "unif")
+models <- if (length(cov_keys)) model_set(key = cov_keys, formula = formulas)
+# Adjustment models (no covariates) for every key, the uniform key included.
 if (!is.null(adjustment)) {
   models <- rbind(models, model_set(key = keys, adjustment = adjustment,
                                     order = order))
 }
+if (is.null(models)) stop("`keys` is only \"unif\", which needs `adjustment`.")
 print(models[, c("model_id", "dsmodel")], n = Inf)
 
 # --- 3. Fit --------------------------------------------------------------------

@@ -133,3 +133,14 @@ test_that("factor keys and adjustments come out as character", {
   expect_type(ms$key, "character")
   expect_type(ms$adjustment, "character")
 })
+
+test_that("an infinite order is refused", {
+  expect_error(model_set("hn", adjustment = "cos", order = Inf), "whole numbers")
+})
+
+test_that("a long formula gives a label without runs of spaces", {
+  f <- ~covariate_name_1 + covariate_name_2 + covariate_name_3 +
+    covariate_name_4 + covariate_name_5
+  ms <- model_set("hn", formula = f)
+  expect_no_match(ms$model_id, "  ")
+})

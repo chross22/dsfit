@@ -22,7 +22,7 @@ Plotting uses [fancyfx](https://github.com/chross22/fancyfx), optional.
 ## Pipeline
 
 A basic analysis is five numbered scripts, installed with the package. Each
-reads the previous step's output from `dsfit-output/`.
+reads earlier steps' output from `dsfit-output/`.
 
 | Script | Step |
 |---|---|
@@ -30,7 +30,7 @@ reads the previous step's output from `dsfit-output/`.
 | `02-check-data.R` | Check the data; choose truncation and covariates |
 | `03-fit-detection-functions.R` | Fit every candidate and rank them |
 | `04-inspect-and-plot.R` | Choose a model and plot g(x) |
-| `05-g0-correction.R` | Build the g(0) correction for the abundance step |
+| `05-g0-correction.R` | Build the g(0) correction, with the time in view at the trackline |
 
 ```r
 scripts <- system.file("scripts", package = "dsfit")
@@ -39,7 +39,7 @@ for (f in sort(list.files(".", pattern = "^0[1-5].*\\.R$"))) source(f)
 ```
 
 They run as shipped on simulated data. Edit the Settings block at the top of
-each for real data. Step by step:
+each for real data. Step by step, including binned data and the uniform key:
 [docs/03-running-a-pipeline.md](docs/03-running-a-pipeline.md).
 
 The sections below are the same steps as single function calls.
@@ -81,7 +81,8 @@ selection_table(sw)
 sw$fits[["hn"]]     # the mrds fit
 ```
 
-`truncation` is required. `left = ` sets left truncation.
+`truncation` is required. `left = ` sets left truncation. A failed
+candidate's slot in `sw$fits` is `NULL`.
 
 ## Model sets
 
@@ -117,6 +118,9 @@ plot(est$.x, est$.estimate, type = "l", ylim = c(0, 1))
 effect_estimates_ddf(sw_cov$fits[["hn beaufort"]], at = list(beaufort = 4))
 ```
 
+`at` takes one value per covariate, and only covariates in the model's
+formula.
+
 ## Binned distances
 
 ```r
@@ -125,6 +129,9 @@ binned <- transform(binned, distend = distbegin + 100, distance = NULL)
 
 sweep_models(binned[binned$distend <= 400, ], model_set("hn"), truncation = 400)
 ```
+
+`truncation` and `left` must fall on bin edges. Goodness of fit is `chisq_p`.
+The fits carry each bin's midpoint as `distance`.
 
 ## Availability and g(0)
 

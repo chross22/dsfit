@@ -41,7 +41,7 @@ not a bare number of unknown origin.
 
 \section{Rules enforced}{
 
-These follow \code{docs/01-plan.md}.
+These follow \code{docs/01-plan.md}, Section 4.
 \describe{
 \item{No silent default of 1}{At least one component is required. A
 missing \code{"availability"} or \code{"perception"} component is named in a
@@ -69,10 +69,11 @@ so the least precise component sets the floor: a perception CV of 30\%
 cannot be offset by an availability CV of 2\%.
 \enumerate{
 \item Each component table is checked for the columns \code{key}, \code{component},
-\code{value} and \code{se}, and at least one row. A missing \code{source} column is
-filled with \code{NA}.
+\code{value} and \code{se}, at least one row, and numeric \code{value} and \code{se}. A
+missing \code{source} column is filled with \code{NA}. An empty-string \code{key} is
+refused, because \code{NA} already means "every key".
 \item The tables are stacked. Every row must have a component name, a
-standard error, and a value in (0, 1].
+finite, non-negative standard error, and a value in (0, 1].
 \item Keys are checked (see below).
 \item A warning is given for each of \code{"availability"} and \code{"perception"}
 that is absent.

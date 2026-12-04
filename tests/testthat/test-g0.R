@@ -214,3 +214,18 @@ test_that("several unkeyed rows of one component name the missing key", {
   av <- availability(c(60, 70), 240, 24, se_surface = 8, se_dive = 25)
   expect_error(suppressWarnings(g0(av)), "2 rows and no `key`")
 })
+
+test_that("a missing value is refused", {
+  pc <- data.frame(key = NA, component = "perception", value = NA_real_,
+                   se = 0.1)
+  av <- availability(60, 240, 24, se_surface = 8, se_dive = 25)
+  expect_error(g0(av, pc), "needs a `value`")
+})
+
+test_that("printing a long correction shows twelve keys and a count", {
+  av <- availability(rep(60, 15), 240, 24, se_surface = 8, se_dive = 25,
+                     key = month.abb[c(1:12, 1:3)] |> paste0(1:15))
+  pc <- data.frame(key = NA, component = "perception", value = 0.7, se = 0.1)
+  out <- utils::capture.output(print(g0(av, pc)))
+  expect_true(any(grepl("and 3 more", out)))
+})

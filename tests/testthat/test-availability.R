@@ -403,3 +403,35 @@ test_that("lengths that do not recycle evenly are refused", {
   expect_no_error(availability(c(60, 70), 240, 24, se_surface = c(8, 9),
                                se_dive = 25, key = c("a", "b")))
 })
+
+test_that("empty inputs and bad aerial arguments are refused", {
+  expect_error(availability(numeric(0), numeric(0), numeric(0)), "all empty")
+  expect_error(view_window_aerial(-1, 50, slope = 0.03), "cannot be negative")
+  expect_error(view_window_aerial(50, 0, slope = 0.03), "must be positive")
+  expect_error(view_window_aerial(50, 50, slope = 0.03, distance = -1),
+               "cannot be negative")
+})
+
+test_that("a missing input gives an NA standard error, not an error", {
+  a <- availability(surface = c(60, NA), dive = 240, window = 24,
+                    se_surface = 8, se_dive = 25)
+  expect_false(is.na(a$se[1]))
+  expect_true(is.na(a$se[2]))
+  a <- availability(surface = 60, dive = 240, window = 24,
+                    se_surface = NA, se_dive = 25)
+  expect_true(is.na(a$se))
+})
+
+test_that("view windows refuse lengths that do not recycle evenly", {
+  expect_error(view_window(c(300, 400), 50, c(0, 100, 200)), "Lengths must be")
+  expect_error(view_window_aerial(c(50, 60), 50, slope = 0.03,
+                                  distance = c(0, 1, 2)), "Lengths must be")
+  expect_error(view_window_vessel(c(300, 600), 5, distance = c(0, 100, 200)),
+               "Lengths must be")
+  expect_length(view_window(300, 50, c(0, 100, 200)), 3)
+})
+
+test_that("a bare NA window gives an NA row, as documented", {
+  a <- availability(60, 240, NA)
+  expect_true(is.na(a$value))
+})

@@ -99,14 +99,80 @@ test_that("bins that start beyond zero are refused without `left`", {
   expect_equal(p$breaks, c(0, 100, 200, 300, 400))
 })
 
-test_that("a `left` that falls inside a bin is refused", {
-  # The 0-100 bin is dropped for beginning inside `left`, which would leave
-  # 50-100 searched but unbinned.
+test_that("a `left` or truncation inside a bin is refused", {
+  # Dropping the 0-100 bin for `left = 50` would lose its detections while
+  # the fit still covered 50-100.
   d <- data.frame(object = 1:6, distbegin = rep(c(0, 100, 200), 2),
                   distend = rep(c(100, 200, 300), 2))
   expect_error(prepare_distance_data(d, truncation = 300, left = 50),
-               "lowest bin begins at 100 but the fit starts at 50")
+               "`left = 50` falls inside the recorded bin 0 to 100")
+  expect_error(prepare_distance_data(d, truncation = 250),
+               "`truncation = 250` falls inside the recorded bin 200 to 300")
   expect_silent(prepare_distance_data(d, truncation = 300, left = 100))
+  expect_silent(prepare_distance_data(d, truncation = 200))
+})
+
+test_that("supplied breaks cannot route around a limit inside a bin", {
+  # Breaks reaching 350 once made 300-350 a surveyed bin with no detections,
+  # after the 300-400 detections were dropped (p 0.567 against 0.736).
+  d <- data.frame(distbegin = rep(c(0, 100, 200, 300), c(40, 30, 20, 10)),
+                  distend = rep(c(100, 200, 300, 400), c(40, 30, 20, 10)))
+  expect_error(prepare_distance_data(d, truncation = 350,
+                                     breaks = c(0, 100, 200, 300, 350)),
+               "falls inside the recorded bin 300 to 400")
+  expect_error(prepare_distance_data(d, truncation = 400, left = 50,
+                                     breaks = c(50, 100, 200, 300, 400)),
+               "falls inside the recorded bin 0 to 100")
+})
+
+test_that("breaks that run past the fitted range say so", {
+  d <- data.frame(distbegin = rep(c(0, 100, 200, 300), c(40, 30, 20, 10)),
+                  distend = rep(c(100, 200, 300, 400), c(40, 30, 20, 10)))
+  expect_error(prepare_distance_data(d, truncation = 300,
+                                     breaks = c(0, 100, 200, 300, 400)),
+               "past the fitted range 0 to 300")
+})
+
+test_that("inverted and zero-width bins are refused", {
+  d <- data.frame(distbegin = rep(c(0, 100, 200), 20),
+                  distend = rep(c(100, 200, 300), 20))
+  d$distend[1] <- 0
+  expect_error(prepare_distance_data(d, truncation = 300),
+               "1 bin\\(s\\) have `distend` not greater than `distbegin`")
+})
+
+test_that("bin edges at the limits are compared with a tolerance", {
+  # (0:3) * 0.1 makes the top edge 0.30000000000000004; it is the truncation.
+  br <- (0:3) * 0.1
+  d <- data.frame(distbegin = rep(br[1:3], c(30, 20, 10)),
+                  distend = rep(br[2:4], c(30, 20, 10)))
+  p <- prepare_distance_data(d, truncation = 0.3, breaks = c(0, .1, .2, .3))
+  expect_equal(nrow(p$data), 60)
+  expect_equal(p$dropped[["beyond_truncation"]], 0)
+  expect_equal(nrow(prepare_distance_data(d, truncation = 0.3)$data), 60)
+})
+
+test_that("binned attrition is counted by reason", {
+  d <- data.frame(distbegin = c(0, 100, 200, 300, NA),
+                  distend = c(100, 200, 300, 400, NA))
+  p <- prepare_distance_data(d, truncation = 300, left = 100)
+  expect_equal(p$dropped, c(no_distance = 1, beyond_truncation = 1,
+                            inside_left = 1))
+  expect_equal(p$n_dropped, sum(p$dropped))
+})
+
+test_that("NA object IDs and a lone bin column are refused by name", {
+  d <- exact_data()
+  d$object[1] <- NA
+  expect_error(prepare_distance_data(d, truncation = 400),
+               "`object` has 1 missing")
+  expect_error(prepare_distance_data(data.frame(distbegin = 1:3), 5),
+               "only `distbegin` is present")
+})
+
+test_that("a tibble is prepared as a plain data frame", {
+  p <- prepare_distance_data(tibble::as_tibble(exact_data()), truncation = 400)
+  expect_false(inherits(p$data, "tbl_df"))
 })
 
 # A flatfile as `distsamp::detection_data(include_circling = TRUE)` leaves it:
@@ -156,7 +222,20 @@ test_that("a binned flatfile with an all-NA distance column is fitted binned", {
   d <- binned_with_empty_distance()
   p <- prepare_distance_data(d, truncation = max(d$distend))
   expect_true(p$binned)
-  expect_false("distance" %in% names(p$data))
+  # Replaced by the bin midpoints, as Distance::ds() does; an absent column
+  # would let mrds partial-match `distance_source`.
+  expect_equal(p$data$distance, (p$data$distbegin + p$data$distend) / 2)
+})
+
+test_that("a binned flatfile with a distance_source column fits", {
+  # mrds reads `data$distance`; with the column removed that matched
+  # `distance_source` and every candidate failed.
+  d <- binned_with_empty_distance()
+  d$distance_source <- "strip"
+  sw <- suppressWarnings(suppressMessages(
+    sweep_models(d, model_set(c("hn", "hr")), truncation = max(d$distend))
+  ))
+  expect_true(all(sw$table$converged))
 })
 
 test_that("empty bin columns on exact data are dropped", {
@@ -225,4 +304,11 @@ test_that("circling distances beyond the truncation are not counted", {
   d <- with_sources(c(rep("angle", 8), "break_off", "circling"))
   d$distance[9:10] <- c(900, 950)
   expect_silent(prepare_distance_data(d, truncation = 400))
+})
+
+test_that("binned data with nothing inside the truncation is refused", {
+  d <- data.frame(object = 1:4, distbegin = c(500, 600, 500, 600),
+                  distend = c(600, 700, 600, 700))
+  expect_error(prepare_distance_data(d, truncation = 400),
+               "No detections left")
 })

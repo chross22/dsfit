@@ -7,7 +7,7 @@
 \format{
 A tibble with 6 rows and 5 columns:
 \describe{
-\item{month}{Month, as an ordered factor from December to May.}
+\item{month}{Month, as a factor with levels December to May.}
 \item{surface}{Mean surfacing interval, seconds.}
 \item{dive}{Mean diving interval, seconds.}
 \item{se_surface}{Standard error of \code{surface}, seconds.}

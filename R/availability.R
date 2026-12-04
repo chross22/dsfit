@@ -44,6 +44,7 @@
 #' 1. The inputs are checked and recycled to a common length. Each must have
 #'    length 1 or the common length.
 #' 2. `surface` and `dive` must be positive and `window` must not be negative.
+#'    `NA` is allowed, including a bare logical `NA`, and gives an `NA` row.
 #' 3. `se_surface` and `se_dive` must be given together or not at all.
 #' 4. \eqn{a} is computed for each element.
 #' 5. If standard errors were given, the standard error of \eqn{a} is computed
@@ -71,12 +72,13 @@
 #' observer team to estimate. [g0()] warns if it is missing.
 #'
 #' @param surface Numeric. Mean surfacing interval, in seconds. Must be
-#'   positive. A vector gives one result per element.
-#' @param dive Numeric. Mean diving interval, in seconds. Must be positive.
-#'   Length 1 or the length of the longest input.
+#'   positive or `NA`. A vector gives one result per element.
+#' @param dive Numeric. Mean diving interval, in seconds. Must be positive or
+#'   `NA`. Length 1 or the length of the longest input.
 #' @param window Numeric. Time the animal is in view, in seconds. Must not be
-#'   negative. Derive it with [view_window_aerial()], [view_window_vessel()] or
-#'   [view_window()]. Length 1 or the length of the longest input.
+#'   negative; `NA` is allowed. Derive it with [view_window_aerial()],
+#'   [view_window_vessel()] or [view_window()]. Length 1 or the length of the
+#'   longest input.
 #' @param se_surface,se_dive Numeric or `NULL` (default). Standard errors of
 #'   `surface` and `dive`, in seconds. Give both or neither: propagating one
 #'   and dropping the other would understate the total variance.
@@ -90,7 +92,8 @@
 #'   \describe{
 #'     \item{key}{The label from `key`, or `NA`.}
 #'     \item{component}{Always `"availability"`.}
-#'     \item{value}{Availability, between 0 and 1.}
+#'     \item{value}{Availability, between 0 and 1, or `NA` where an input is
+#'       `NA`.}
 #'     \item{se}{Standard error of `value`, or `NA` without `se_surface` and
 #'       `se_dive`.}
 #'   }
@@ -145,7 +148,9 @@
 #' @export
 availability <- function(surface, dive, window, se_surface = NULL,
                          se_dive = NULL, cov_surface_dive = 0, key = NULL) {
-  stopifnot(is.numeric(surface), is.numeric(dive), is.numeric(window))
+  # All-NA logical vectors (a bare NA) are allowed; they give NA rows.
+  num_or_na <- function(x) is.numeric(x) || (is.logical(x) && all(is.na(x)))
+  stopifnot(num_or_na(surface), num_or_na(dive), num_or_na(window))
 
   # Recycle the three inputs to a common length n, allowing only length 1 or n.
   n <- max(length(surface), length(dive), length(window))
@@ -243,7 +248,8 @@ availability <- function(surface, dive, window, se_surface = NULL,
 #' \deqn{w(x) = \frac{2\sqrt{r^2 - x^2}}{v}}
 #'
 #' The window is widest on the trackline, shrinks with distance, and is `0`
-#' beyond the radius.
+#' beyond the radius. `radius`, `speed` and `distance` must each have length 1
+#' or a common length, as in [availability()].
 #'
 #' @section Which platform this fits:
 #' Only a platform that watches a circular area. An aircraft observer looking
@@ -283,8 +289,10 @@ availability <- function(surface, dive, window, se_surface = NULL,
 #'
 #' @export
 view_window <- function(radius, speed, distance = 0) {
-  # Check inputs.
+  # Check inputs: types, lengths (1 or a common length), and ranges.
   stopifnot(is.numeric(radius), is.numeric(speed), is.numeric(distance))
+  check_recycle(list(radius = radius, speed = speed, distance = distance),
+                max(length(radius), length(speed), length(distance)))
   if (any(!is.na(radius) & radius <= 0)) {
     rlang::abort("`radius` must be positive.")
   }
@@ -322,10 +330,12 @@ view_window <- function(radius, speed, distance = 0) {
 #' ahead of abeam and leaves \eqn{x \tan\theta} behind, so it is in view for an
 #' extra \eqn{2 x \tan\theta} of track.
 #'
-#' 1. Exactly one of `angle` and `slope` must be given.
-#' 2. If `angle` is given, the slope is computed as
+#' 1. `trackline`, `speed` and `distance` must each have length 1 or a common
+#'    length, as in [availability()].
+#' 2. Exactly one of `angle` and `slope` must be given.
+#' 3. If `angle` is given, the slope is computed as
 #'    \eqn{2 \tan\theta / v} seconds per metre.
-#' 3. The window is `trackline + distance * slope`.
+#' 4. The window is `trackline + distance * slope`.
 #'
 #' @section Calibrating the inputs:
 #' Measured values are better than derived ones. Ganley et al. (2019) flew past
@@ -348,8 +358,8 @@ view_window <- function(radius, speed, distance = 0) {
 #' @param slope Numeric or `NULL` (default). Seconds in view gained per metre
 #'   of perpendicular distance, \eqn{2 \tan\theta / v}, if calibrated directly.
 #'   Must not be negative. Give this or `angle`, not both.
-#' @param distance Numeric. Perpendicular distance, in metres. Default `0`.
-#'   Must not be negative.
+#' @param distance Numeric. Perpendicular distance, in metres. Default `0`, the
+#'   trackline, where g(0) is defined. Must not be negative.
 #'
 #' @return A numeric vector of windows in seconds.
 #'
@@ -375,8 +385,10 @@ view_window <- function(radius, speed, distance = 0) {
 #' @export
 view_window_aerial <- function(trackline, speed, angle = NULL, slope = NULL,
                                distance = 0) {
-  # Check inputs: exactly one of angle and slope, and valid ranges.
+  # Check inputs: types, lengths, exactly one of angle and slope, and ranges.
   stopifnot(is.numeric(trackline), is.numeric(speed), is.numeric(distance))
+  check_recycle(list(trackline = trackline, speed = speed, distance = distance),
+                max(length(trackline), length(speed), length(distance)))
   if (is.null(angle) == is.null(slope)) {
     rlang::abort(paste0(
       "Give exactly one of `angle` (the viewing half-angle in degrees) or ",
@@ -436,12 +448,14 @@ view_window_aerial <- function(trackline, speed, angle = NULL, slope = NULL,
 #'
 #' \deqn{w(x) = \frac{\sqrt{r^2 - x^2} - x/\tan\theta}{v}}
 #'
-#' 1. The animal crosses the search radius when it is \eqn{\sqrt{r^2 - x^2}}
+#' 1. `radius`, `speed`, `angle` and `distance` must each have length 1 or a
+#'    common length, as in [availability()].
+#' 2. The animal crosses the search radius when it is \eqn{\sqrt{r^2 - x^2}}
 #'    ahead of the vessel (zero if \eqn{x > r}).
-#' 2. Its bearing passes the edge of the search angle when it is
+#' 3. Its bearing passes the edge of the search angle when it is
 #'    \eqn{x/\tan\theta} ahead. At `angle = 90` this is set to exactly zero
 #'    (abeam).
-#' 3. The window is the track between the two, divided by speed, and `0` when
+#' 4. The window is the track between the two, divided by speed, and `0` when
 #'    the second point is further ahead than the first.
 #'
 #' At `angle = 90` the window is exactly half of [view_window()]'s: the same
@@ -521,9 +535,11 @@ view_window_vessel <- function(radius, speed, angle = 90, distance = 0) {
     ))
   }
 
-  # Recycle angle and distance to a common length so the subsetting below
-  # pairs them element by element.
+  # Check lengths, then recycle angle and distance to the common length so
+  # the subsetting below pairs them element by element.
   n <- max(length(radius), length(speed), length(angle), length(distance))
+  check_recycle(list(radius = radius, speed = speed, angle = angle,
+                     distance = distance), n)
   angle <- rep_len(angle, n)
   distance <- rep_len(distance, n)
 

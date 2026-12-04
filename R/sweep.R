@@ -5,12 +5,13 @@
 #' choose a detection function for a survey.
 #'
 #' @section How it works:
-#' 1. Checks that `mrds` is installed, that `models` is a model set, and that
-#'    `truncation` is a single positive number.
-#' 2. Prepares the data with [prepare_distance_data()]: validates the
+#' 1. Checks that `mrds` is installed, that `models` is a model set with no
+#'    repeated `model_id`, and that `truncation` is one positive finite
+#'    number.
+#' 2. Prepares the data with [prepare_distance_data()]: checks the
 #'    distances, drops rows with no distance or outside the truncation, and
 #'    decides whether the fit is binned.
-#' 3. Warns if `left` is set and the model set contains the gamma key.
+#' 3. Warns if `left` is above 0 and the model set contains the gamma key.
 #' 4. Fits each candidate with `mrds::ddf()`. A candidate that errors or does
 #'    not converge is recorded as a failure and the sweep continues.
 #' 5. Builds the selection table, sorted by AIC, and prints a short report
@@ -46,14 +47,14 @@
 #'
 #' @section Binned and exact distances cannot be mixed:
 #' Distances from `STRIP` records are intervals and are fitted binned.
-#' Distances from angles or positions are exact. The two likelihoods differ, so
-#' their AICs are not comparable. Data containing both is refused; split it and
-#' run one sweep for each.
+#' Distances from angles or positions are exact. The two likelihoods differ,
+#' so their AICs are not comparable. Data containing both are refused. Split
+#' the data and run one sweep for each.
 #'
 #' @section Left truncation and the gamma key:
 #' Both model a platform that cannot see directly beneath itself. Using both
-#' accounts for the blind spot twice, so setting `left` for a model set that
-#' contains the gamma key gives a warning.
+#' accounts for the blind spot twice, so a `left` above 0 with a model set
+#' that contains the gamma key gives a warning. `left = 0` does not.
 #'
 #' @section Monotonicity constraint:
 #' As in `Distance::ds()`, a candidate with adjustment terms and no covariates
@@ -77,10 +78,10 @@
 #' @param truncation Number. Right truncation distance, in the units of the
 #'   distances. Required, with no default.
 #' @param left Number. Left truncation distance, for a platform that cannot
-#'   see beneath itself. `NULL` (default) for none.
-#' @param breaks Numeric vector of bin cutpoints, for binned data. `NULL`
-#'   (default) derives them from `distbegin` and `distend`. Ignored, with a
-#'   warning, for exact distances.
+#'   see beneath itself. `NULL` (default) or 0 for none.
+#' @param breaks Numeric vector of bin cutpoints, for binned data, from
+#'   `left` (or 0) to `truncation`. `NULL` (default) derives them from
+#'   `distbegin` and `distend`. Ignored, with a warning, for exact distances.
 #' @param quiet Logical. `TRUE` suppresses the summary message. Default
 #'   `FALSE`.
 #'
@@ -141,7 +142,8 @@ sweep_models <- function(data, models = NULL, truncation, left = NULL,
                                     breaks = breaks)
 
   # 3. Warn when the blind spot under the platform is modelled twice.
-  if (any(models$key == "gamma") && !is.null(left)) {
+  #    `left = 0` is no left truncation, so it does not warn.
+  if (any(models$key == "gamma") && !is.null(left) && left > 0) {
     rlang::warn(paste0(
       "The model set contains the gamma key and `left` is set. Both describe a ",
       "platform that cannot see beneath itself, so applying them together ",
@@ -416,9 +418,10 @@ first_line <- function(msg) {
 
 # Check that `models` is a model set from model_set().
 # Inputs: the object, and the calling environment for the error. Returns
-# `models` invisibly, or errors if it is not a data frame with the model-set
-# columns, or has no rows. Without this check a wrong object fails later with
-# an error that does not name the argument.
+# `models` invisibly. Errors if it is not a data frame with the model-set
+# columns, has no rows, or repeats a `model_id`. Without this check a wrong
+# object fails later with an error that does not name the argument. A
+# repeated `model_id` would give two fits one name.
 check_model_set <- function(models, call = rlang::caller_env()) {
   need <- c("model_id", "key", "adjustment", "order", "formula", "dsmodel")
   if (!is.data.frame(models) || !all(need %in% names(models))) {
@@ -427,6 +430,13 @@ check_model_set <- function(models, call = rlang::caller_env()) {
   }
   if (!nrow(models)) {
     rlang::abort("`models` has no candidates.", call = call)
+  }
+  dup <- unique(models$model_id[duplicated(models$model_id)])
+  if (length(dup)) {
+    rlang::abort(paste0(
+      "`models` has repeated candidates: ", paste(dup, collapse = ", "),
+      ". Each needs its own `model_id`, which names its fit."
+    ), call = call)
   }
   invisible(models)
 }

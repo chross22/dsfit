@@ -47,12 +47,14 @@ if (is.null(truncation)) {
   message("Suggested truncation: ", truncation)
 }
 
-# For binned data the truncation must equal a bin edge; set it explicitly above.
+# For binned data, `truncation` and `left` must fall on bin edges. The
+# suggestion above may not, so set them explicitly in Settings.
 
 # --- 4. Check the planned sweep ---------------------------------------------------
 
-# Runs the same input checks as the sweep, reports what truncation drops,
-# looks for a blind spot near the line, and checks the covariates exist.
+# Runs the sweep's input checks, reports what truncation drops, looks for a
+# blind spot near the line, and checks each covariate exists, varies and has
+# no missing values (mrds refuses a fit with missing covariate values).
 formulas <- c(list(~1), lapply(covariates, reformulate))
 diagnose_sweep(detections, model_set(c("hn", "hr"), formula = formulas),
                truncation = truncation, left = left)

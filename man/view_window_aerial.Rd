@@ -20,8 +20,8 @@ Must be above 0 and below 90. Give this or \code{slope}, not both.}
 of perpendicular distance, \eqn{2 \tan\theta / v}, if calibrated directly.
 Must not be negative. Give this or \code{angle}, not both.}
 
-\item{distance}{Numeric. Perpendicular distance, in metres. Default \code{0}.
-Must not be negative.}
+\item{distance}{Numeric. Perpendicular distance, in metres. Default \code{0}, the
+trackline, where g(0) is defined. Must not be negative.}
 }
 \value{
 A numeric vector of windows in seconds.
@@ -44,6 +44,8 @@ A point at perpendicular distance \eqn{x} enters the wedge \eqn{x \tan\theta}
 ahead of abeam and leaves \eqn{x \tan\theta} behind, so it is in view for an
 extra \eqn{2 x \tan\theta} of track.
 \enumerate{
+\item \code{trackline}, \code{speed} and \code{distance} must each have length 1 or a common
+length, as in \code{\link[=availability]{availability()}}.
 \item Exactly one of \code{angle} and \code{slope} must be given.
 \item If \code{angle} is given, the slope is computed as
 \eqn{2 \tan\theta / v} seconds per metre.

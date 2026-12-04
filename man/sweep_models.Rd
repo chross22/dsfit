@@ -25,11 +25,11 @@ no distance (samples without a detection) are dropped.}
 distances. Required, with no default.}
 
 \item{left}{Number. Left truncation distance, for a platform that cannot
-see beneath itself. \code{NULL} (default) for none.}
+see beneath itself. \code{NULL} (default) or 0 for none.}
 
-\item{breaks}{Numeric vector of bin cutpoints, for binned data. \code{NULL}
-(default) derives them from \code{distbegin} and \code{distend}. Ignored, with a
-warning, for exact distances.}
+\item{breaks}{Numeric vector of bin cutpoints, for binned data, from
+\code{left} (or 0) to \code{truncation}. \code{NULL} (default) derives them from
+\code{distbegin} and \code{distend}. Ignored, with a warning, for exact distances.}
 
 \item{quiet}{Logical. \code{TRUE} suppresses the summary message. Default
 \code{FALSE}.}
@@ -55,12 +55,13 @@ choose a detection function for a survey.
 \section{How it works}{
 
 \enumerate{
-\item Checks that \code{mrds} is installed, that \code{models} is a model set, and that
-\code{truncation} is a single positive number.
-\item Prepares the data with \code{\link[=prepare_distance_data]{prepare_distance_data()}}: validates the
+\item Checks that \code{mrds} is installed, that \code{models} is a model set with no
+repeated \code{model_id}, and that \code{truncation} is one positive finite
+number.
+\item Prepares the data with \code{\link[=prepare_distance_data]{prepare_distance_data()}}: checks the
 distances, drops rows with no distance or outside the truncation, and
 decides whether the fit is binned.
-\item Warns if \code{left} is set and the model set contains the gamma key.
+\item Warns if \code{left} is above 0 and the model set contains the gamma key.
 \item Fits each candidate with \code{mrds::ddf()}. A candidate that errors or does
 not converge is recorded as a failure and the sweep continues.
 \item Builds the selection table, sorted by AIC, and prints a short report
@@ -105,16 +106,16 @@ model converged; it just has no chi-square test.
 \section{Binned and exact distances cannot be mixed}{
 
 Distances from \code{STRIP} records are intervals and are fitted binned.
-Distances from angles or positions are exact. The two likelihoods differ, so
-their AICs are not comparable. Data containing both is refused; split it and
-run one sweep for each.
+Distances from angles or positions are exact. The two likelihoods differ,
+so their AICs are not comparable. Data containing both are refused. Split
+the data and run one sweep for each.
 }
 
 \section{Left truncation and the gamma key}{
 
 Both model a platform that cannot see directly beneath itself. Using both
-accounts for the blind spot twice, so setting \code{left} for a model set that
-contains the gamma key gives a warning.
+accounts for the blind spot twice, so a \code{left} above 0 with a model set
+that contains the gamma key gives a warning. \code{left = 0} does not.
 }
 
 \section{Monotonicity constraint}{

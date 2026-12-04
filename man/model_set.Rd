@@ -14,8 +14,8 @@ model_set(key = c("hn", "hr"), adjustment = NULL, order = NULL, formula = ~1)
 \code{"herm"} (Hermite polynomial) or \code{"poly"} (simple polynomial). One
 candidate per series. \code{NULL} (default) fits no adjustment terms.}
 
-\item{order}{Integer vector of highest adjustment orders, one candidate per
-element. Orders are cumulative, as in \code{Distance::ds()}: a candidate carries
+\item{order}{Vector of finite whole numbers: the highest adjustment
+orders, one candidate per element. Orders are cumulative, as in \code{Distance::ds()}: a candidate carries
 every term of its series up to \code{order}. For example, \code{order = 3} on \code{"hn"}
 with \code{"cos"} fits \code{adj.order = c(2, 3)}. Cosine orders run 2, 3, 4, ...
 (1, 2, 3, ... for \code{"unif"}). Hermite and polynomial orders run 4, 6, 8, ...
@@ -46,13 +46,15 @@ of candidate models, one row per candidate. Pass the result to
 \section{How it works}{
 
 \enumerate{
-\item Checks that every key, adjustment series, order and formula is valid.
+\item Checks that every key and adjustment series is known, that every
+formula is one-sided, and that \code{order} holds finite whole numbers
+(checked only when \code{adjustment} is given).
 \item Crosses keys, series, orders and formulas into a grid.
 \item Drops, with a warning, candidates that cannot be fitted meaningfully:
 a uniform key with no adjustment, a uniform key with covariates, and an
-adjustment order outside its series.
+adjustment order outside its series. Refuses if no candidate is left.
 \item Builds each candidate's \code{mrds} model string and its \code{model_id} label.
-\item Drops, with a warning, duplicate candidates.
+\item Drops, with a warning, candidates with a repeated \code{model_id}.
 }
 }
 

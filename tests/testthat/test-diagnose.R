@@ -41,7 +41,9 @@ test_that("a guard failure stops the run and says which guard", {
   expect_match(out, "Stopped")
 
   # And it hands back what it reached, so the structure is still inspectable.
-  res <- suppressWarnings(diagnose_sweep(both, truncation = 400))
+  utils::capture.output(
+    res <- suppressWarnings(diagnose_sweep(both, truncation = 400))
+  )
   expect_s3_class(res$structure, "dsfit_structure")
   expect_null(res$prepared)
 })
@@ -251,4 +253,83 @@ test_that("too few detections to classify the onset is a note, not an ok", {
   out <- report(d, model_set(c("hn", "gamma")), truncation = 3000)
   expect_match(out, "note  no detections inside")
   expect_no_match(out, "rise into the empty strip to")
+})
+
+test_that("data that cannot be read stops the run at the data step", {
+  out <- paste(utils::capture.output(
+    res <- diagnose_sweep(list(distance = 1:10), model_set("hn"),
+                          truncation = 3000)
+  ), collapse = "\n")
+  expect_match(out, "FAIL  could not read the detections")
+  expect_null(res$structure)
+})
+
+test_that("a gradual blind spot with neither left nor gamma is a warning", {
+  # Detections rise into an empty strip (a gamma shape, shifted out 100 m):
+  # not an abrupt edge, and nothing in the model set handles it.
+  set.seed(4)
+  d <- data.frame(object = 1:300,
+                  distance = 100 + stats::rgamma(300, shape = 4, scale = 200))
+  out <- report(d, model_set("hn"), truncation = 3000)
+  expect_match(out, "WARN  no detections inside 210.1")
+  expect_match(out, "neither `left` nor the gamma key is in use")
+})
+
+test_that("two columns naming one variable are warned about", {
+  skip_if_not_installed("narwcr")
+  d <- survey(300, BEAUFORT = rep(0:4, 60))
+  d$beaufort <- d$BEAUFORT
+  out <- report(d, model_set("hn"), truncation = 3000)
+  expect_match(out, "WARN  two columns name")
+})
+
+test_that("an unparseable formula string contributes no covariates", {
+  expect_equal(formula_vars("~ ("), character(0))
+  expect_equal(formula_vars("~a + b"), c("a", "b"))
+})
+
+test_that("missing covariate values are reported as fits mrds will refuse", {
+  set.seed(3)
+  d <- data.frame(object = 1:300, distance = abs(stats::rnorm(300, 0, 120)),
+                  bf = sample(0:4, 300, TRUE))
+  d$bf[1:60] <- NA
+  out <- report(d, model_set("hn", formula = list(~1, ~bf)), truncation = 350)
+  expect_match(out, "mrds refuses to fit")
+  expect_no_match(out, "drops rows")
+})
+
+test_that("a left truncation short of the empty strip is not called a fix", {
+  # Empty to about 105; left = 5 leaves nearly all of it inside the fit.
+  set.seed(4)
+  d <- data.frame(object = 1:300, distance = 100 + abs(stats::rnorm(300, 0, 800)))
+  out <- report(d, model_set("hn"), truncation = 3000, left = 5)
+  expect_match(out, "is still inside the fit")
+  expect_no_match(out, "removed by left truncation")
+  out <- report(d, model_set("hn"), truncation = 3000, left = 100)
+  expect_match(out, "removed by left truncation at 100")
+})
+
+test_that("left = 0 does not trigger the gamma double-count warning", {
+  out <- report(survey(), model_set(c("hn", "gamma")), truncation = 3000,
+                left = 0)
+  expect_no_match(out, "blind spot twice")
+})
+
+test_that("the empty strip must be wider than chance to count as a blind spot", {
+  # Under a flat density near the line, a first gap of 3.49 mean spacings is
+  # exceeded 5% of the time (k = 10).
+  even <- data.frame(distance = seq(10, 200, by = 10))
+  expect_false(empty_strip_unusual(even, 10))
+  far <- data.frame(distance = c(100, seq(101, 110, by = 1), 120))
+  expect_true(empty_strip_unusual(far, 100))
+  # Too few exact distances, or binned data: left to the 2% rule alone.
+  expect_true(empty_strip_unusual(data.frame(distance = c(50, 60)), 50))
+  expect_true(empty_strip_unusual(binned_data(), 0))
+})
+
+test_that("mixed exact and binned distances fail at the data step", {
+  both <- data.frame(object = 1:4, distance = c(10, NA, 30, NA),
+                     distbegin = c(NA, 0, NA, 100), distend = c(NA, 50, NA, 200))
+  out <- report(both, truncation = 400)
+  expect_match(out, "FAIL  4 rows, exact and binned distances mixed")
 })

@@ -12,19 +12,21 @@ column (exact) or numeric \code{distbegin} and \code{distend} columns (binned).
 Optional columns: \code{object} (detection ID) and \code{distance_source}.}
 
 \item{truncation}{Number. Right truncation distance, in the units of the
-distances. Required.}
+distances. Required. For binned data it must not fall inside a bin.}
 
 \item{left}{Number or \code{NULL} (default). Left truncation distance. \code{NULL}
-means no left truncation.}
+or 0 means no left truncation. For binned data it must not fall inside
+a bin.}
 
 \item{breaks}{Numeric vector or \code{NULL} (default). Bin cutpoints for binned
-data, strictly increasing. Derived from the bins when \code{NULL}. Ignored,
-with a warning, for exact data.}
+data, strictly increasing, from \code{left} (or 0) to \code{truncation}. Derived
+from the bins when \code{NULL}. Ignored, with a warning, for exact data.}
 }
 \value{
 A list:
 \describe{
-\item{\code{data}}{The prepared data frame, ready for \code{mrds::ddf()}.}
+\item{\code{data}}{The prepared data frame, ready for \code{mrds::ddf()}. For
+binned data, \code{distance} holds each bin's midpoint.}
 \item{\code{binned}}{\code{TRUE} for binned data, \code{FALSE} for exact.}
 \item{\code{breaks}}{The cutpoints used (binned), or \code{NULL} (exact).}
 \item{\code{n_dropped}}{Number of input rows not in \code{data}.}
@@ -36,45 +38,52 @@ truncation trimmed a tail or removed most of the survey.}
 \description{
 Checks a table of detections and returns it in the form \code{mrds::ddf()}
 expects. \code{\link[=sweep_models]{sweep_models()}} calls it before fitting. It is exported so the
-checks can be run on their own before a sweep.
+checks can be run on their own.
 }
 \details{
-Distances are either \emph{exact} (one \code{distance} per detection) or \emph{binned}
-(an interval \code{distbegin} to \code{distend} per detection, as recorded by strip
+Distances are \emph{exact} (one \code{distance} per detection) or \emph{binned} (an
+interval from \code{distbegin} to \code{distend} per detection, as recorded by strip
 or band surveys). The two are fitted with different likelihoods.
 }
 \section{How it works}{
 
 The steps run in this order. The first refusal stops the function with an
-error.
+error. Bin edges are compared with a small relative tolerance, so edges
+converted between units (\code{0.1 * 3} against \code{0.3}) count as equal.
 \enumerate{
-\item Check the arguments. \code{data} must be a data frame. \code{truncation} must be
-one positive finite number. \code{left}, if given, must be one non-negative
-finite number smaller than \code{truncation}.
-\item Check the distance columns. Any of \code{distance}, \code{distbegin} and \code{distend}
-that is present must be numeric (an all-\code{NA} column is allowed) and must
-not be negative.
-\item Decide the distance type. Refuse a table with no distances, and refuse a
+\item Check the arguments. \code{data} must be a data frame; a tibble is converted
+to a plain data frame. \code{truncation} must be one positive finite number.
+\code{left}, if given, must be one non-negative finite number smaller than
+\code{truncation}.
+\item Check the distance columns. Each of \code{distance}, \code{distbegin} and
+\code{distend} that is present must be numeric (an all-\code{NA} column is
+allowed) and not negative.
+\item Decide the distance type. Refuse a table with no distances, naming a
+lone \code{distbegin} or \code{distend} column if that is the cause. Refuse a
 table with both exact and binned distances.
-\item Check \code{distance_source}, if present, on the rows with an exact
-\code{distance}. Refuse \code{"break_off"} distances. Warn about \code{"circling"}
-distances. Only rows that will be fitted (within \code{left} to \code{truncation})
-are counted.
+\item Check \code{distance_source}, if present, on the exact distances that will
+be fitted (within \code{left} to \code{truncation}). Refuse \code{"break_off"}
+distances. Warn about \code{"circling"} distances.
 \item Count, by reason, the rows that will be dropped: no distance, beyond
 \code{truncation}, or inside \code{left}.
 \item For binned data:
 \enumerate{
 \item Drop rows with a missing \code{distbegin} or \code{distend}.
 \item Refuse any \code{distend} of \code{Inf}.
+\item Refuse any bin with \code{distend} not greater than \code{distbegin}.
+\item Refuse a \code{truncation} or \code{left} that falls strictly inside a
+recorded bin. This applies whether or not \code{breaks} is supplied.
 \item Drop bins that end beyond \code{truncation} or begin inside \code{left}.
 \item Refuse if no rows remain.
-\item Derive \code{breaks} from the bins, refusing bins that do not tile; or,
-if \code{breaks} is supplied, check that it contains every recorded bin
-edge.
+\item Derive \code{breaks} from the bins, refusing bins that do not tile. If
+\code{breaks} is supplied instead, check that it is strictly increasing
+and contains every recorded bin edge, and refuse it if it runs past
+\code{left} (or 0) to \code{truncation}.
 \item Refuse if the highest break is not \code{truncation}.
 \item Refuse if the lowest break is not \code{left} (or 0 when \code{left} is
 \code{NULL}).
-\item Remove the \code{distance} column.
+\item Set \code{distance} to each bin's midpoint, as \code{Distance::ds()} does.
+The binned likelihood uses only \code{distbegin} and \code{distend}.
 }
 \item For exact data:
 \enumerate{
@@ -84,27 +93,33 @@ edge.
 \item Refuse if no rows remain.
 }
 \item Add an \code{object} column numbering the rows if there is none. Refuse
-duplicated \code{object} values.
+missing or duplicated \code{object} values.
 }
 
-Rows with no distance are how a flatfile records a sample with no
-detections, so dropping them is expected. Every dropped row is counted in
-the return value.
+A flatfile records a sample with no detections as a row with no distance,
+so dropping such rows is expected. Every dropped row is counted in the
+return value.
 }
 
 \section{What it refuses and why}{
-\tabular{ll}{
+
+In the order the checks run:\tabular{ll}{
    Condition \tab Reason \cr
    Non-numeric distances \tab Text or factor codes would be compared to \code{truncation} as text or level numbers, keeping the wrong rows. \cr
    Negative distances \tab A perpendicular distance has no side. Use \code{abs()} if the sign records the side of the line. \cr
+   No distances, or only one of \code{distbegin} and \code{distend} \tab There is nothing to fit. A binned distance needs both ends. \cr
    Exact and binned distances together \tab The two likelihoods differ, so their AICs cannot be compared in one sweep. Split the table on its distance-source column and sweep each part. \cr
    \code{distance_source == "break_off"} \tab A break-off distance runs from where the aircraft left the line to the logged position. It is not perpendicular to the line. \cr
    \code{distend} of \code{Inf} \tab An open top bin cannot be fitted. Drop those rows or close the bin. This applies even if truncation would drop the bin. \cr
-   Bins that do not tile (derived \code{breaks}) \tab If bins leave gaps or overlap, they do not define one set of cutpoints. \cr
-   \code{breaks} missing a recorded bin edge \tab Goodness of fit is computed over \code{breaks}, so \code{breaks} must be the survey's own cutpoints. \cr
-   Highest break not equal to \code{truncation} \tab A binned fit integrates over the bins. A gap between the top bin and \code{truncation} is effort with no bin. \cr
-   Lowest break not equal to \code{left} (or 0) \tab The same gap at the near end. It occurs when the innermost bin had no detections, or when \code{left} falls inside a bin. Supply \code{breaks} to fix it. \cr
+   \code{distend} not greater than \code{distbegin} \tab An inverted or zero-width bin is a recording error. \code{mrds} fails on it with an unrelated message. \cr
+   \code{truncation} or \code{left} strictly inside a recorded bin \tab The bin would be dropped whole, losing its detections while the fit still covered part of it. Truncate at a bin edge. \cr
    No rows left after truncation \tab There is nothing to fit. \cr
+   Bins that do not tile (derived \code{breaks}) \tab Bins that leave gaps or overlap do not define one set of cutpoints. Supply \code{breaks}. \cr
+   \code{breaks} not strictly increasing, or missing a recorded bin edge \tab Goodness of fit is computed over \code{breaks}, so \code{breaks} must be the survey's own cutpoints. \cr
+   \code{breaks} running past \code{left} (or 0) to \code{truncation} \tab Cutpoints outside the fitted range describe effort that is not fitted. Keep only those inside it. \cr
+   Highest break not equal to \code{truncation} \tab A binned fit integrates over the bins. A gap between the top bin and \code{truncation} is effort with no bin. \cr
+   Lowest break not equal to \code{left} (or 0) \tab The same gap at the near end. Derived breaks give it when the innermost bin had no detections. Supply \code{breaks} to fix it. \cr
+   Missing \code{object} \tab \code{mrds} identifies detections by \code{object}. Drop the column to have rows numbered. \cr
    Duplicated \code{object} \tab \code{mrds} identifies detections by \code{object}. \cr
 }
 }
