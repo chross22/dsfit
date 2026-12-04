@@ -15,7 +15,8 @@ diagnose_sweep(data, models = NULL, truncation, left = NULL, breaks = NULL)
 \item{truncation}{Number. Right truncation distance, in the units of the
 distances. Required, as for a sweep.}
 
-\item{left}{Number or \code{NULL} (default). Left truncation distance.}
+\item{left}{Number or \code{NULL} (default). Left truncation distance. \code{NULL}
+or 0 means no left truncation.}
 
 \item{breaks}{Numeric vector or \code{NULL} (default). Bin cutpoints for binned
 data; derived from the bins when \code{NULL}.}
@@ -34,7 +35,7 @@ The report itself is printed to the console.
 }
 \description{
 Runs the checks a sweep would run, without calling \code{mrds::ddf()}, and prints
-a report of problems found. Use it before \code{\link[=sweep_models]{sweep_models()}} to catch a
+a report of the problems found. Run it before \code{\link[=sweep_models]{sweep_models()}} to catch a
 misconfiguration in seconds, instead of after a sweep that errors inside
 \code{mrds} or returns a table that looks valid but is not.
 }
@@ -45,15 +46,17 @@ The function only reports. It never changes the data or the model set.
 
 Each finding is printed as one line marked \code{ok}, \code{note}, \code{WARN} or \code{FAIL}.
 A \code{note} is a fact about how the survey was flown (for example, a single
-observer team); it does not count as a problem. \code{WARN} and \code{FAIL} lines
-count as problems. A failure marked "stops" below ends the report early.
+observer team). It does not count as a problem. \code{WARN} and \code{FAIL} lines do.
+A failure marked "stops" below ends the report early.
 \enumerate{
 \item Refuse to run if \code{truncation} is missing (an error, not a report line).
-\item Toolchain: check \code{mrds} is installed (\code{WARN} if not).
+\item Toolchain: \code{WARN} if \code{mrds} is not installed.
 \item Data: read the table with \code{\link[=detection_structure]{detection_structure()}}.
 \itemize{
 \item \code{FAIL} and stop if it cannot be read.
-\item \code{FAIL} if it has no distances; otherwise report the count and type.
+\item Report the row count and the distances. \code{FAIL} if there are no
+distances, or exact and binned distances are mixed; step 4 then
+stops the report.
 \item \code{WARN} for each pair of columns that name the same variable.
 \item \code{WARN} for each analysis whose structure is incomplete (\code{supported}
 is \code{NA}), such as a partial double-observer setup.
@@ -62,8 +65,8 @@ column.
 }
 \item Truncation: run \code{\link[=prepare_distance_data]{prepare_distance_data()}}.
 \itemize{
-\item Its warnings are printed as \code{WARN} lines. Its errors are printed as a
-\code{FAIL} line and stop the report.
+\item Its warnings are printed as \code{WARN} lines. An error is printed as a
+\code{FAIL} line and stops the report.
 \item Report how many rows were kept, and how many were dropped for each
 reason.
 \item \code{WARN} if truncation removes more than 50\% of the rows that have a
@@ -71,12 +74,14 @@ distance.
 }
 \item Sample size: \code{FAIL} below 40 detections after truncation, \code{WARN}
 below 60, \code{ok} otherwise (Buckland et al. 2001).
-\item Model set: build the default \code{\link[=model_set]{model_set()}} or check the one given.
-\code{FAIL} and stop if that errors; otherwise list the candidates.
-\item Blind spot: see the section below.
+\item Model set: build the default \code{\link[=model_set]{model_set()}}, or check the one given
+(a model set with no repeated \code{model_id}). \code{FAIL} and stop if either
+errors; otherwise list the candidates.
+\item Blind spot: see the next section.
 \item Covariates: \code{FAIL} if a formula names a column not in \code{data}.
 Otherwise \code{WARN} for a covariate with only one value, and for one with
-missing values (mrds drops those rows).
+missing values. \code{mrds} refuses a fit with missing covariate values, so
+the candidates that use it fail.
 \item Print a reminder that g(0) = 1 is assumed unless corrected at the
 abundance step. g(0) is the detection probability on the trackline. An
 error in it scales every candidate equally, so no check here can detect
@@ -84,42 +89,55 @@ it. See \code{\link[=g0]{g0()}}.
 \item Print a final line: no problems found, or problems above.
 }
 
-The constant and missing-value covariate checks use the rows that will be
-fitted, after truncation, since mrds never sees the rest.
+The single-value and missing-value covariate checks use only the rows that
+will be fitted, after truncation. \code{mrds} never sees the rest.
 }
 
 \section{Blind-spot check}{
 
 A \emph{blind spot} is a strip next to the trackline where the platform cannot
-see, such as beneath an aircraft. It shows as no detections close to the
-line.
+see, such as beneath an aircraft. It shows as an empty strip: no
+detections close to the line.
 
-The check fires when the nearest detection in the input data is more than
-2\% of \code{truncation} from the line. Every dataset has a smallest distance, so
-a nonzero nearest distance alone is not evidence of a blind spot. The 2\%
-threshold is a heuristic.
+Every dataset has a nearest detection, so an empty strip alone is not
+evidence. A blind spot is reported only when both of these hold:
+\enumerate{
+\item The nearest detection in the input data, before truncation, is more
+than 2\% of \code{truncation} from the line. The 2\% threshold is a heuristic.
+\item The empty strip is wider than chance would give. If detection density
+is flat near the line, the gap from 0 to the nearest detection behaves
+like the gaps between the next detections. The strip is unusual when
+the first gap exceeds \eqn{k(0.05^{-1/k} - 1)} times the mean of the
+next \eqn{k = 10} gaps. Under a flat density this happens 5\% of the
+time. The test is skipped, and the condition taken as met, for binned
+data or for 10 or fewer exact distances.
+}
 
-There are two treatments, and they are alternatives: left truncation
-(\code{left}), or the gamma key, which models detection rising from zero at the
-line. The check reports:\tabular{ll}{
+There are two treatments for a blind spot, and they are alternatives: left
+truncation (\code{left}), or the gamma key, which models detection rising from
+zero at the line. \code{left = 0} counts as no left truncation. The check
+reports the first row that applies:\tabular{ll}{
    Situation \tab Result \cr
-   Gamma key in the set and \code{left} set (blind spot or not) \tab \code{WARN}: the blind spot is counted twice. \cr
-   Blind spot, \code{left} set, no gamma key \tab \code{ok} \cr
-   Blind spot, abrupt onset \tab \code{WARN}: a hard edge, which \code{left} removes and no key function fits, gamma included. \cr
-   Blind spot, gradual onset, gamma key in set \tab \code{ok} \cr
-   Blind spot, too few detections (under 40) to classify the onset, gamma key in set \tab \code{note} \cr
-   Blind spot, neither \code{left} nor gamma \tab \code{WARN} \cr
+   Gamma key in the set and \code{left} above 0 (blind spot or not) \tab \code{WARN}: the blind spot is counted twice. \cr
+   Blind spot, and \code{left} is at most 2\% of \code{truncation} short of the nearest detection \tab \code{ok}: the empty strip is removed. \cr
+   Blind spot, and \code{left} is more than 2\% of \code{truncation} short of the nearest detection \tab \code{WARN}: part of the empty strip is still inside the fit. \cr
+   Blind spot, no \code{left}, abrupt onset \tab \code{WARN}: a hard edge, which \code{left} removes and no key function fits, gamma included. \cr
+   Blind spot, no \code{left}, gamma key in the set, too few detections (under 40) to classify the onset \tab \code{note} \cr
+   Blind spot, no \code{left}, gamma key in the set, gradual onset \tab \code{ok} \cr
+   Blind spot, no \code{left}, no gamma key \tab \code{WARN}: neither treatment is in use. \cr
+   No blind spot \tab Nothing is printed. \cr
 }
 
 
 \emph{Abrupt onset} means detections start at close to their peak rate just
-beyond the empty strip. The range from the nearest detection to
-\code{truncation} is cut into 20 equal bins. The onset is abrupt when the first
-bin's count is more than 60\% of the largest bin's count. A geometric edge
-(a window frame, a hull) gives this shape. A gradual decline in
-detectability toward the line instead gives a rising first few bins, which
-is what the gamma key fits. The test needs at least 40 detections; with
-fewer, the onset is not classed as abrupt.
+beyond the empty strip. It is judged on the truncated data; binned data
+use bin midpoints. The range from the nearest detection to \code{truncation} is
+cut into 20 equal bins. The onset is abrupt when the first bin's count is
+more than 60\% of the largest bin's count. A geometric edge (a window
+frame, a hull) gives this shape. A gradual decline in detectability
+toward the line gives rising counts over the first few bins instead,
+which is the shape the gamma key fits. With fewer than 40 detections the
+onset is not classified.
 }
 
 \examples{

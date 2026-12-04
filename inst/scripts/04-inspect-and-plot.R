@@ -26,12 +26,19 @@ tab        <- selection_table(sw)
 
 # --- 2. Choose -----------------------------------------------------------------
 
+if (!nrow(tab)) stop("No candidate fitted in step 3; see its failure report.")
 if (is.null(chosen)) chosen <- tab$model_id[1]
+if (!chosen %in% tab$model_id) {
+  stop("`chosen` is not a fitted model. Fitted: ",
+       paste(tab$model_id, collapse = ", "))
+}
 fit <- sw$fits[[chosen]]
 print(tab[tab$model_id == chosen, ])
 
-# Models within 2 AIC of the best, for comparison.
-print(tab[tab$delta_aic < 2, c("model_id", "delta_aic", "p", "esw", "cvm_p")])
+# Models within 2 AIC of the best, for comparison, with the goodness-of-fit
+# column that applies: cvm_p for exact distances, chisq_p for binned ones.
+gof <- if (sw$settings$binned) "chisq_p" else "cvm_p"
+print(tab[tab$delta_aic < 2, c("model_id", "delta_aic", "p", "esw", gof)])
 
 # --- 3. Plot -------------------------------------------------------------------
 
@@ -46,8 +53,8 @@ plot(est$.x, est$.estimate, type = "l", lwd = 2, ylim = c(0, 1),
      main = chosen)
 polygon(c(est$.x, rev(est$.x)), c(est$.lower, rev(est$.upper)),
         col = grDevices::adjustcolor("grey50", 0.3), border = NA)
-# Observed distances along the axis (exact distances only; binned fits have
-# intervals instead).
+# Observed distances along the axis. A binned fit carries each bin's
+# midpoint as `distance`, so its rug marks the midpoints.
 if (!is.null(fit$data$distance)) graphics::rug(fit$data$distance)
 
 dev.off()

@@ -7,7 +7,7 @@
 \format{
 A tibble with 4 rows and 8 columns:
 \describe{
-\item{month}{Month, as an ordered factor from January to April.}
+\item{month}{Month, as a factor with levels January to April.}
 \item{percent_surface_time}{Percent of time at the surface. Not the ratio
 of the two interval columns; see above.}
 \item{mean_dive}{Mean diving interval, seconds.}

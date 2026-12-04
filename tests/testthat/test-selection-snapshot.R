@@ -121,7 +121,9 @@ test_that("covariate models are stable, and mcds is the path taken", {
   )
   expect_match(paste(deparse(sw$fits[["hn bf"]]$dsmodel), collapse = ""),
                "mcds")
-  expect_match(paste(deparse(sw$fits[["hn"]]$dsmodel), collapse = ""), "cds\\(")
+  # "\"cds(" and not "cds(", which "mcds(" also contains.
+  expect_match(paste(deparse(sw$fits[["hn"]]$dsmodel), collapse = ""),
+               "\"cds\\(")
   expect_snapshot(snap_table(sw))
 })
 

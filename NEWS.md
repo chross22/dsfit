@@ -332,6 +332,32 @@ Two things documented because they would otherwise be discovered the hard way:
   routinely, since `plotEffects()` forwards its own unresolved defaults.
   `match.arg()` rejects those outright, so the choices are resolved by hand.
 
+## Third audit (2026-12-01)
+
+Three independent reviews; full list in `docs/02-code-guide.md`, Section 10.1.
+
+* **Changes numbers.** Script 05 takes availability on the trackline (or at
+  `left`), where g(0) is defined. It used 500 m, which overstated
+  availability by up to 13% and so understated abundance.
+* A binned flatfile carrying `distance_source` now fits; every candidate
+  failed. Binned data gets bin-midpoint distances, as `Distance::ds()` does.
+* `truncation` or `left` inside a recorded bin is refused, with or without
+  `breaks`; supplied `breaks` could previously fit an empty bin. Bin edges are
+  compared with a tolerance at the limits too.
+* `diagnose_sweep()`: the blind-spot check also requires the empty strip to
+  be wider than chance (false warnings at 40 detections fall from 19% to 5%);
+  a `left` short of the strip is warned about; the missing-covariate message
+  says `mrds` refuses such fits.
+* New refusals with messages naming the cause, in `effect_estimates_ddf()`
+  (`model`, `level`, `at`), the view-window functions (uneven lengths),
+  `prepare_distance_data()` (inverted bins, `NA` object IDs, a lone bin
+  column, breaks past the limits) and `sweep_models()` (repeated
+  candidates). Tibbles no longer produce `mrds` warnings.
+* Pipeline scripts 03 and 04 handle the uniform key, failed sweeps and binned
+  goodness of fit.
+* Tests: every component has regression tests, including end-to-end runs of
+  the pipeline scripts; tests that could not fail now assert their behaviour.
+
 ## Documentation and a numbered pipeline (2026-11-12)
 
 * Five numbered scripts in `inst/scripts/` run a basic analysis end to end:

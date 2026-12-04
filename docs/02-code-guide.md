@@ -1,6 +1,6 @@
 # Code guide: the fitting layer, chunk by chunk
 
-*C. H. Ross. 2026-11-05, revised 2026-11-12. Kept in the package repository; not part of the built package.*
+*C. H. Ross. 2026-11-05, revised 2026-12-01. Kept in the package repository; not part of the built package.*
 
 ## 1. Scope
 
@@ -18,7 +18,7 @@ and is described at its interface only. Effort, segmentation and the
 derivation of distances belong to `distsamp` and are described where they
 reach this package.
 
-Line references are to the source as of the revision date (`R/sweep.R:122`).
+Line references are to the source as of the revision date (`R/sweep.R:123`).
 Code excerpts are abridged to the lines that carry the logic; the file and
 line given with each are where the full code is. The
 architecture and the list of guards are in `docs/01-plan.md`; this chapter
@@ -45,19 +45,19 @@ Terms used throughout:
 
 | Step | Function | File | Produces |
 |---|---|---|---|
-| 0 | `detection_structure()` (optional) | `R/structure.R:127` | what the data can support, by question |
-| 0 | `diagnose_sweep()` (optional) | `R/diagnose.R:122` | a printed report; nothing fitted |
-| 1 | `check_mrds()` | `R/sweep.R:438` | an error if `mrds` is absent |
-| 2 | `model_set()` | `R/model-set.R:96` | one row per candidate, with its `dsmodel` string |
-| 3 | `prepare_distance_data()` | `R/prepare.R:108` | `data`, `binned`, `breaks`, `n_dropped`, `dropped` |
-| 3a | `check_circling()` | `R/prepare.R:310` | an error or warning for circling-derived distances |
-| 3b | `derive_breaks()` | `R/prepare.R:369` | cutpoints, for binned data without `breaks` |
-| 4 | `mrds::ddf()` per candidate | `R/sweep.R:167` | `fits`, named by `model_id`; `NULL` for a failure |
-| 5 | `build_selection_table()` | `R/sweep.R:265` | the table, sorted by AIC |
-| 5a | `fit_summary()` | `R/sweep.R:299` | `n_par`, `p`, `p_se`, `esw`, goodness of fit |
-| 5b | `fit_gof()` | `R/sweep.R:342` | `cvm_p`, `chisq_p` |
-| 6 | `report_sweep()`, `print.dsfit_sweep()` | `R/sweep.R:361`, `R/print.R:7` | the message and the printed summary |
-| 7 | `effect_estimates.ddf()` | `R/effect-estimates.R:111` | `g(x)` on a grid, with a delta-method band |
+| 0 | `detection_structure()` (optional) | `R/structure.R:132` | what the data can support, by question |
+| 0 | `diagnose_sweep()` (optional) | `R/diagnose.R:139` | a printed report; nothing fitted |
+| 1 | `check_mrds()` | `R/sweep.R:448` | an error if `mrds` is absent |
+| 2 | `model_set()` | `R/model-set.R:98` | one row per candidate, with its `dsmodel` string |
+| 3 | `prepare_distance_data()` | `R/prepare.R:124` | `data`, `binned`, `breaks`, `n_dropped`, `dropped` |
+| 3a | `check_circling()` | `R/prepare.R:363` | an error or warning for circling-derived distances |
+| 3b | `derive_breaks()` | `R/prepare.R:422` | cutpoints, for binned data without `breaks` |
+| 4 | `mrds::ddf()` per candidate | `R/sweep.R:169` | `fits`, named by `model_id`; `NULL` for a failure |
+| 5 | `build_selection_table()` | `R/sweep.R:267` | the table, sorted by AIC |
+| 5a | `fit_summary()` | `R/sweep.R:301` | `n_par`, `p`, `p_se`, `esw`, goodness of fit |
+| 5b | `fit_gof()` | `R/sweep.R:344` | `cvm_p`, `chisq_p` |
+| 6 | `report_sweep()`, `print.dsfit_sweep()` | `R/sweep.R:363`, `R/print.R:7` | the message and the printed summary |
+| 7 | `effect_estimates.ddf()` | `R/effect-estimates.R:123` | `g(x)` on a grid, with a delta-method band |
 | 8 | `availability()`, `view_window*()`, `g0()` | `R/availability.R`, `R/g0.R` | a `dsfit_g0` for the abundance step |
 
 Steps 0 and 8 sit outside the fitting path. Step 0 runs the same guards as
@@ -71,7 +71,7 @@ sw   <- sweep_models(flat, model_set(c("hn", "hr", "gamma")), truncation = 2000)
 selection_table(sw)
 ```
 
-## 3. `prepare_distance_data()` — `R/prepare.R:108`
+## 3. `prepare_distance_data()` — `R/prepare.R:124`
 
 ### 3.1 Argument checks and the distance type
 
@@ -92,10 +92,13 @@ column to split on.
 smaller than `truncation`. `distance`, `distbegin` and `distend` must each be
 numeric (or entirely missing): a character column would be compared with the
 truncation as text, and a factor as level codes. Negative values are an
-error, since a perpendicular distance has no side. Zero rows, and distance
-columns that are present but entirely missing, each have their own message.
+error, since a perpendicular distance has no side. Zero rows, a lone
+`distbegin` or `distend`, and distance columns that are present but entirely
+missing each have their own message. A tibble is converted to a plain data
+frame first: `mrds` reads columns with `$`, and a tibble warns on every
+column `mrds` looks for and does not find.
 
-### 3.2 Circling-derived distances — `check_circling()`, `R/prepare.R:310`
+### 3.2 Circling-derived distances — `check_circling()`, `R/prepare.R:363`
 
 ```r
 src    <- as.character(data$distance_source)
@@ -137,28 +140,44 @@ from one that discarded half the survey. `diagnose_sweep()` prints it.
 1. Rows with a missing `distbegin` or `distend` are removed.
 2. Any `distend` of `Inf` is an error. Every `STRIP` code book has an open top
    bin, which no detection function can be fitted to.
-3. Rows with `distend > truncation` or `distbegin < left` are removed. A bin
-   is kept or dropped whole; it is never split.
-4. `breaks` are derived (Section 3.6) if not given. Supplied `breaks` are
-   checked by `check_breaks()` (`R/prepare.R:403`): they must be
+3. Every bin must run forwards: `distend` greater than `distbegin`. An
+   inverted or zero-width bin is a recording error, on which `mrds` fails
+   with an unrelated message.
+4. `truncation` and `left` must fall on bin edges
+   (`check_limit_on_edge()`, `R/prepare.R:457`). A limit strictly inside a
+   recorded bin is refused, naming the bin and its two edges. Applying it
+   would drop the bin whole, losing its detections while the fit still
+   covered part of it. This check comes before `breaks` are considered, so
+   supplied `breaks` cannot route around it.
+5. Rows outside `[left, truncation]` are removed. A bin is kept or dropped
+   whole; it is never split.
+6. `breaks` are derived (Section 3.6) if not given. Supplied `breaks` are
+   checked by `check_breaks()` (`R/prepare.R:478`): they must be
    strictly increasing and contain every recorded bin edge. The likelihood
    uses each row's own `distbegin`/`distend`, but goodness of fit uses
    `breaks`, so cutpoints across the recorded bins left AIC unchanged and
-   computed the chi-square over bins nobody surveyed.
-5. The top break must equal `truncation` (`R/prepare.R:231`).
-6. The bottom break must equal `left`, or zero without it (`R/prepare.R:245`).
-7. The `distance` column is removed. A flatfile carries it, all `NA`, on
-   binned rows, and `mrds` read it as the distances: every candidate failed
-   with "no data to analyze".
+   computed the chi-square over bins nobody surveyed. Supplied `breaks` that
+   run past the fitted range are refused by name: the survey's full
+   cutpoints with an inner truncation is the usual way to get there.
+7. The top break must equal `truncation` (`R/prepare.R:282`).
+8. The bottom break must equal `left`, or zero without it (`R/prepare.R:295`).
+9. `distance` is set to each bin's midpoint, as `Distance::ds()` does. A
+   flatfile carries `distance`, all `NA`, on binned rows, which `mrds` read
+   as the distances ("no data to analyze"). Removing the column instead let
+   `mrds`'s `data$distance` partial-match another column, `distance_source`
+   in a `distsamp` flatfile, and every candidate failed. The binned
+   likelihood uses `distbegin`/`distend` only, so the midpoints do not
+   change the fit.
 
-Steps 5 and 6 are the same guard at the two ends of the strip. A binned fit
+Bin edges are compared with a relative tolerance of 1e-8 throughout (`near()`
+and `above()`), so a top edge of `0.1 * 3` is the truncation `0.3`.
+
+Steps 7 and 8 are the same guard at the two ends of the strip. A binned fit
 integrates the detection function over the bins, and `mrds` normalises it
 over `(left, width)`. A strip between the outermost break and either limit is
-effort with no bin to place detections in. The bottom guard is reached in
-two ways: derived breaks when the innermost bin had no detections, and a
-`left` that falls inside a bin, whose detections step 3 then drops. Both
-messages name the two remedies: move the limit to the break, or supply
-`breaks` that reach it.
+effort with no bin to place detections in. After step 4, it arises only from
+derived breaks when the innermost or outermost bin had no detections, and
+the remedy is to supply the survey's `breaks`.
 
 ### 3.5 The exact branch
 
@@ -171,11 +190,11 @@ Truncation is inclusive at both ends. An empty result is an error rather than
 an empty fit. Empty `distbegin`/`distend` columns are removed, since `mrds`
 otherwise warns once per candidate that the data has bins. `breaks` given
 with exact distances is ignored, with a warning. `ensure_object()`
-(`R/prepare.R:428`) adds a sequential `object` column when absent, and refuses
+(`R/prepare.R:503`) adds a sequential `object` column when absent, and refuses
 repeated values: `mrds` keys detections on it and rejects duplicates with a
 message that begins with a newline.
 
-### 3.6 `derive_breaks()` — `R/prepare.R:369`
+### 3.6 `derive_breaks()` — `R/prepare.R:422`
 
 The unique `(distbegin, distend)` pairs are sorted by `distbegin`, and each
 pair's end must equal the next pair's start. A gap or an overlap means the
@@ -187,7 +206,7 @@ recorded edge is snapped to its representative before bins are compared.
 Bins converted between units otherwise failed to tile against themselves:
 `0.1 * 3` and `0.3` are different doubles.
 
-## 4. `model_set()` — `R/model-set.R:96`
+## 4. `model_set()` — `R/model-set.R:98`
 
 ### 4.1 Validation and the grid
 
@@ -195,12 +214,12 @@ Keys are checked against `hn`, `hr`, `unif`, `gamma`; adjustment series
 against `cos`, `herm`, `poly`; factors are taken as character. `order` must
 be whole numbers. `formula` is a one-sided formula or a list of them; a
 two-sided one is refused. `expand.grid()`
-(`R/model-set.R:142`) crosses key, adjustment, order and formula index.
+(`R/model-set.R:145`) crosses key, adjustment, order and formula index.
 
 Two uniform-key candidates are removed with a warning. With no adjustment
-(`R/model-set.R:154`) it is a flat function, a strip transect, and fitting it
+(`R/model-set.R:157`) it is a flat function, a strip transect, and fitting it
 as a candidate is almost never what was meant. With a covariate formula
-(`R/model-set.R:170`) the formula has nothing to act on: covariates enter
+(`R/model-set.R:173`) the formula has nothing to act on: covariates enter
 through the scale parameter, which the uniform key lacks, and `mrds` ignores
 the formula rather than refusing it. Kept, the candidate would duplicate the
 uniform model without covariates under a covariate label.
@@ -209,7 +228,7 @@ Candidates with the same `model_id` (repeated keys, orders or formulas) are
 dropped with a warning after the grid is built. Kept, `fits` could not tell
 them apart and each would sit at `delta_aic` 0 beside its twin.
 
-### 4.2 The `dsmodel` string — `build_dsmodel()`, `R/model-set.R:250`
+### 4.2 The `dsmodel` string — `build_dsmodel()`, `R/model-set.R:254`
 
 ```r
 fn <- if (covariate) "mcds" else "cds"
@@ -226,7 +245,7 @@ and passed to `stats::as.formula()` at fit time, so the model a row describes
 is readable without refitting. `label_model()` builds `model_id` as
 `key[+adjustment(orders)][ covariates]`, for example `hn+cos(2,3) bf`.
 
-### 4.3 Cumulative adjustment orders — `adjustment_orders()`, `R/model-set.R:288`
+### 4.3 Cumulative adjustment orders — `adjustment_orders()`, `R/model-set.R:292`
 
 ```r
 if (adjustment == "cos") { start <- if (key == "unif") 1 else 2; step <- 1 }
@@ -249,7 +268,7 @@ naming it, rather than passed to `mrds`, where it failed.
 | `hn`, `hr`, `gamma` | 2, 3, 4, ... | 4, 6, 8, ... |
 | `unif` | 1, 2, 3, ... | 2, 4, 6, ... |
 
-## 5. `sweep_models()` — `R/sweep.R:122`
+## 5. `sweep_models()` — `R/sweep.R:123`
 
 ### 5.1 Arguments and settings
 
@@ -266,10 +285,10 @@ if (prepared$binned) { meta$binned <- TRUE; meta$breaks <- prepared$breaks }
 
 The same width, left truncation and bins are passed to every candidate,
 which is what makes the AICs comparable. `models` is checked by
-`check_model_set()` (`R/sweep.R:422`): it must have the columns
+`check_model_set()` (`R/sweep.R:425`): it must have the columns
 `model_set()` returns, and at least one row.
 
-### 5.2 Monotonicity — `monotonicity()`, `R/sweep.R:401`
+### 5.2 Monotonicity — `monotonicity()`, `R/sweep.R:403`
 
 ```r
 constrain <- !is.na(model$adjustment) && model$key != "gamma" &&
@@ -285,7 +304,7 @@ with AIC 3399.27 against 3401.50 from `ds()`. Constrained, the AIC and `p`
 match `ds()` exactly. A key alone is monotone already. The gamma key is
 excluded because it rises to a peak by design.
 
-### 5.3 The fitting loop — `R/sweep.R:167`
+### 5.3 The fitting loop — `R/sweep.R:169`
 
 ```r
 fit <- try(mrds::ddf(dsmodel = stats::as.formula(models$dsmodel[i]),
@@ -312,7 +331,7 @@ a `NULL` in `fits`. `fits[i] <- list(NULL)` is used rather than
 `fits[[i]] <- NULL`, which would delete the element, shorten the list, and
 move every later fit onto the wrong row of the table.
 
-`first_line()` (`R/sweep.R:411`) keeps the first non-empty line of an
+`first_line()` (`R/sweep.R:413`) keeps the first non-empty line of an
 `mrds` error. Some begin with a newline, and keeping the text before it gave
 a blank reason.
 
@@ -320,16 +339,16 @@ a blank reason.
 can therefore depend on the session's random state; a seed set before the
 sweep makes it repeat.
 
-### 5.4 The selection table — `build_selection_table()`, `R/sweep.R:265`
+### 5.4 The selection table — `build_selection_table()`, `R/sweep.R:267`
 
 One row per candidate, failed or not. `converged` is `!is.null(fit)`, which
 after Section 5.3 means converged. `vapply()` carries the names of `fits`
 onto every column, and they are removed with `unname()` so a column pulled
 out is a bare vector. `delta_aic` is `NA` throughout when every candidate
-failed (`R/sweep.R:282`), rather than `NA - Inf` with a warning from
+failed (`R/sweep.R:284`), rather than `NA - Inf` with a warning from
 `min()`. Rows are ordered by AIC with failures last.
 
-### 5.5 Per-fit quantities — `fit_summary()`, `R/sweep.R:299`
+### 5.5 Per-fit quantities — `fit_summary()`, `R/sweep.R:301`
 
 ```r
 left <- if (is.null(s$left)) 0 else s$left
@@ -338,11 +357,11 @@ esw  <- p * (scalar(s$width) - left)
 ```
 
 `average.p` is the mean of `g(x)` over `(left, width)`, so the strip it
-scales is `width - left`. `scalar()` (`R/sweep.R:330`) returns `NA` for a
+scales is `width - left`. `scalar()` (`R/sweep.R:332`) returns `NA` for a
 field that `mrds` left empty or absent, so a single malformed summary cannot
 stop the table being built. `p_cv` is `p_se / p`, computed in the table.
 
-### 5.6 Goodness of fit — `fit_gof()`, `R/sweep.R:342`
+### 5.6 Goodness of fit — `fit_gof()`, `R/sweep.R:344`
 
 `mrds::ddf.gof(f, qq = FALSE)` is called once per fit. `cvm_p` is taken from
 `dsgof$CvM$p`, which `mrds` computes for exact distances only. `chisq_p` is
@@ -361,7 +380,7 @@ rows with whichever goodness-of-fit column applies: chi-square when every
 
 ## 6. Pre-flight checks
 
-### 6.1 `detection_structure()` — `R/structure.R:127`
+### 6.1 `detection_structure()` — `R/structure.R:132`
 
 Reports, per question, whether the table supports it: `TRUE`, `FALSE`, or
 `NA` where the structure is present but incomplete. Covariate candidates are
@@ -377,12 +396,13 @@ in upper case, since NARWC's are upper case and a flatfile's often are not:
 `latitude` is LATITUDE, and `BEAUFORT` beside `beaufort` is one variable
 named twice.
 
-`perception_structure()` (`R/structure.R:324`) requires `observer` and
-`detected`, at least two observers, and an `object` that appears twice.
+`perception_structure()` (`R/structure.R:336`) requires `observer` and
+`detected` and at least two observers, and, when an `object` column is
+present, an `object` that appears twice.
 Availability is always reported as unsupported: it cannot be estimated from
 distances.
 
-### 6.2 `diagnose_sweep()` — `R/diagnose.R:122`
+### 6.2 `diagnose_sweep()` — `R/diagnose.R:139`
 
 Runs in order: toolchain, `detection_structure()`, `prepare_distance_data()`,
 sample size, model set, blind spot, covariates. Each finding is printed as
@@ -394,7 +414,9 @@ warnings after the report. A table with no distances at all is a `FAIL`
 line, not an `ok`. `models` is checked as in Section 5.1.
 
 The constant and missing-value covariate checks use the rows that will be
-fitted, after truncation. Checked on the full table, a flatfile's empty
+fitted, after truncation. A covariate with missing values is a `WARN` that
+`mrds` will refuse those candidates ("NA covariate values in the data"): it
+does not drop the rows. Checked on the full table, a flatfile's empty
 samples, whose covariates are `NA`, raised a false missing-value warning.
 
 The truncation-loss warning (over half lost) counts rows beyond the
@@ -402,25 +424,40 @@ truncation or inside `left` against the rows that have a distance. Counted
 against all rows, a flatfile's samples with no detection read as truncation
 loss, and the warning blamed the units.
 
-The blind-spot check fires when the nearest detection exceeds 2% of the
-truncation width. `onset_shape()` (`R/diagnose.R:403`) then compares the
+The blind-spot check needs two things. The nearest detection must exceed 2%
+of the truncation width, and the empty strip must be wider than chance
+(`empty_strip_unusual()`, `R/diagnose.R:429`). If detection density is
+roughly flat near the line, the gap from 0 to the nearest detection is
+distributed like the gaps between the next ones. The first gap exceeds
+k(0.05^(-1/k) - 1) times the mean of the next k gaps (3.49 for k = 10) with
+probability 0.05. On a hazard-rate survey with no blind spot, the 2% rule
+alone warned on 19% of 40-detection surveys and 8% of 60-detection ones; with
+both conditions, 5% and 2.3%. Binned data, and 10 or fewer exact distances,
+are judged by the 2% rule alone.
+
+A `left` is credited with removing the strip only if it reaches within 2% of
+the truncation width of the nearest detection; a shorter `left` is a `WARN`
+that the strip is still inside the fit. `left = 0` counts as no left
+truncation, here and in the gamma double-count warning. `onset_shape()` (`R/diagnose.R:451`) then compares the
 first of 20 equal bins above that distance with the modal bin; a ratio above
 0.6 is classed as an abrupt edge, which `left` removes and no key function
 reproduces. With fewer than 40 detections the onset is "unknown"; with the
 gamma key in the set this is reported as a `note`, not as an `ok` claiming
 the detections rise into the strip.
 
-## 7. `effect_estimates.ddf()` — `R/effect-estimates.R:111`
+## 7. `effect_estimates.ddf()` — `R/effect-estimates.R:123`
 
 ### 7.1 Arguments
 
 `interval` and `scale` are resolved by `resolve_choice()`
-(`R/effect-estimates.R:265`) rather than `match.arg()`, because
+(`R/effect-estimates.R:289`) rather than `match.arg()`, because
 `fancyfx::plotEffects()` forwards its own unresolved default vectors.
-`"auto"` becomes `"se"`; `"cri"` is refused. `var` must be `"distance"`. The
-grid runs from `left` (or 0) to `width`.
+`"auto"` becomes `"se"`; `"cri"` is refused. `var` must be `"distance"`.
+`model` must be a fitted `ddf`: a failed or misnamed candidate's slot in a
+sweep's `fits` is `NULL`, which previously failed inside `seq()`. `level`
+must lie in (0, 1). The grid runs from `left` (or 0) to `width`.
 
-### 7.2 The averaged curve — `averaged_g()`, `R/effect-estimates.R:210`
+### 7.2 The averaged curve — `averaged_g()`, `R/effect-estimates.R:234`
 
 ```r
 design <- as.data.frame(dm)
@@ -443,15 +480,19 @@ expanded with the scale matrix so the two stay the same length. The uniform
 key has neither matrix, and is evaluated once on the grid; the expansion
 previously produced an empty grid and every value was `NaN`.
 
-`covariate_object()` (`R/effect-estimates.R:287`) rebuilds the scale design
+`covariate_object()` (`R/effect-estimates.R:311`) rebuilds the scale design
 matrix from the model's data with the `at` values substituted, so named
 covariates are fixed and the rest are averaged as observed. `at_value()`
-(`R/effect-estimates.R:330`) puts a value for a factor or character covariate on
+(`R/effect-estimates.R:358`) puts a value for a factor or character covariate on
 the observed levels, so `at = list(plat = "B")` works and an unknown level is
 refused by name; a one-level character column made `model.matrix()` fail
-with a message about contrasts.
+with a message about contrasts. Each `at` value must be a single value, and
+numeric for a numeric covariate: a longer vector was recycled over the
+detections, giving a curve averaged over an arbitrary mixture. Each name must
+be a covariate in the model's scale formula; a column in the data but not
+the formula was silently ignored.
 
-### 7.3 The band — `delta_se()`, `R/effect-estimates.R:357`
+### 7.3 The band — `delta_se()`, `R/effect-estimates.R:399`
 
 The Jacobian of the averaged curve with respect to the parameters is taken by
 `numDeriv::jacobian()` and combined with `solve(model$hessian)`. The band is
@@ -461,7 +502,7 @@ are `NA` and a warning is given, so the curve is still returned.
 
 ## 8. The `g(0)` slot
 
-### 8.1 `availability()` — `R/availability.R:146`
+### 8.1 `availability()` — `R/availability.R:149`
 
 Implements Laake et al. (1997):
 
@@ -470,7 +511,7 @@ $$a = \frac{E(s) + E(d)\left(1 - e^{-w/E(d)}\right)}{E(s) + E(d)}$$
 per row, with `surface`, `dive` and `window` each of length 1 or the longest
 length; other lengths are an error rather than recycled by position. The standard
 error is the delta method on `(surface, dive)` with their covariance matrix,
-by `numDeriv::grad()` in `availability_se()` (`R/availability.R:583`). It is
+by `numDeriv::grad()` in `availability_se()` (`R/availability.R:599`). It is
 `NA` when no standard errors are given. Giving one of `se_surface` and
 `se_dive` without the other is an error. The result has the component shape
 `key`, `component`, `value`, `se`.
@@ -479,9 +520,13 @@ by `numDeriv::grad()` in `availability_se()` (`R/availability.R:583`). It is
 
 | Function | Geometry | `w(x)` |
 |---|---|---|
-| `view_window()` (`R/availability.R:285`) | circular patch of radius `r` | `2 sqrt(r^2 - x^2) / v` |
-| `view_window_aerial()` (`R/availability.R:376`) | side-window wedge, half-angle `theta` forward and aft | `alpha + 2 x tan(theta) / v`, or `alpha + slope * x` |
-| `view_window_vessel()` (`R/availability.R:499`) | forward sector of half-angle `theta` from the bow | `(sqrt(r^2 - x^2) - x / tan(theta)) / v`, floored at 0 |
+| `view_window()` (`R/availability.R:291`) | circular patch of radius `r` | `2 sqrt(r^2 - x^2) / v` |
+| `view_window_aerial()` (`R/availability.R:386`) | side-window wedge, half-angle `theta` forward and aft | `alpha + 2 x tan(theta) / v`, or `alpha + slope * x` |
+| `view_window_vessel()` (`R/availability.R:513`) | forward sector of half-angle `theta` from the bow | `(sqrt(r^2 - x^2) - x / tan(theta)) / v`, floored at 0 |
+
+All three take arguments of length 1 or one common length, checked by
+`check_recycle()` as in `availability()`; other lengths were recycled by
+position with only base R's warning.
 
 `view_window_ship()` is an alias for `view_window_vessel()`. In the vessel
 case the animal enters the view where it crosses the search radius and leaves
@@ -497,15 +542,15 @@ Ganley et al. (2019) fitted the linear form empirically and did not define
 an angle; their 0.03 s per metre at 51.4 m/s is `theta` of about 37.6
 degrees.
 
-### 8.3 `g0()` — `R/g0.R:138`
+### 8.3 `g0()` — `R/g0.R:139`
 
 Component tables are stacked, with `source` added as `NA` when absent. The
 following are errors: a component with no rows, no name, an empty-string
 key, a non-numeric `value` or `se`, a missing or non-finite `se`, a value
 outside `(0, 1]`, several unkeyed rows of one component, and a component
 whose keys differ from the others
-(`R/g0.R:237`). A missing `availability` or `perception` component is a
-warning. Per key (`R/g0.R:285`), the value is the product of the matching
+(`R/g0.R:238`). A missing `availability` or `perception` component is a
+warning. Per key (`R/g0.R:286`), the value is the product of the matching
 components and the CV is the root sum of squared component CVs, which is the
 delta method under independence. An unkeyed single-row component applies to
 every key.
@@ -514,19 +559,44 @@ every key.
 
 | Constraint | Where enforced | Consequence if broken |
 |---------|-------|------------|
-| One truncation, `left` and set of bins for every candidate | `sweep_models()`, `R/sweep.R:154` | AICs from different data are ranked together. |
+| One truncation, `left` and set of bins for every candidate | `sweep_models()`, `R/sweep.R:156` | AICs from different data are ranked together. |
 | Adjustment models constrained monotone, as in `Distance` | `monotonicity()` | g(x) above 1; AIC and `p` differ from `ds()`. |
 | Guards before fitting | `prepare_distance_data()` called before the loop | `mrds` errors on mixed or open-ended data, or fits it silently. |
 | Failed fits leave a `NULL` in place | `fits[i] <- list(NULL)` | Later models take the previous model's fit and row. |
-| Unconverged fits are failures | `R/sweep.R:188` | The table cannot be built; previously stopped the sweep. |
+| Unconverged fits are failures | `R/sweep.R:190` | The table cannot be built; previously stopped the sweep. |
 | `esw` uses `width - left` | `fit_summary()` | `esw`, and density, overstated by `left / (width - left)`. |
-| Binned breaks span `(left, width)` exactly | `R/prepare.R:231`, `R/prepare.R:245` | Unaccounted effort at either end of the strip. |
+| Binned breaks span `(left, width)` exactly | `R/prepare.R:282`, `R/prepare.R:295` | Unaccounted effort at either end of the strip. |
 | Shape and scale design matrices expanded together | `averaged_g()` | Hazard-rate and gamma curves fail or recycle. |
 | Circling checked on fitted rows only | `check_circling()` | Rows dropped for no distance are reported twice. |
 
 ## 10. Defects found and corrected
 
-### 10.1 Second audit, 2026-11-12
+### 10.1 Third audit, 2026-12-01
+
+Three independent auditors (statistical correctness; R code, edge cases and
+the pipeline scripts; documentation and tests against the code) reviewed the
+package. Every finding below was reproduced before it was fixed, and each fix
+has a regression test.
+
+| Defect | Correction |
+|--------------|----------|
+| A binned flatfile carrying `distance_source` failed every candidate: with `distance` removed, `mrds`'s `data$distance` partial-matched `distance_source` ("non-numeric argument to binary operator"). | `distance` set to bin midpoints (Section 3.4, step 9). |
+| Supplying `breaks` reaching an inner `truncation` (or starting at an inner `left`) fitted an empty bin after dropping the bin that straddled the limit: `p` 0.567 against the correct 0.736. | A limit inside a recorded bin is refused, `breaks` or not (step 4). |
+| Bin truncation used exact comparison: with bins `(0:3) * 0.1` and `truncation = 0.3`, the top bin was dropped as beyond the truncation. | Tolerant comparison (`above()`). |
+| Script 05 took availability at 500 m, not on the trackline, and so overstated it by up to 13% (0.468 against 0.414 in December). | Window taken at 0, or `left` if set. |
+| `diagnose_sweep()` said `mrds` drops rows with missing covariate values; `mrds` refuses the fit. | Message corrected. |
+| `diagnose_sweep()` called a blind spot "removed by left truncation" for any `left`, however short of the strip (`left = 5` against an empty strip to 105). | Credited only within 2% of the truncation width (Section 6.2). |
+| The blind-spot check warned by chance on 19% of 40-detection surveys with no blind spot. | Spacing test added: 5% (Section 6.2). |
+| `effect_estimates_ddf()` accepted `NULL` (failing in `seq()`), `level = 95` (all `NaN`), `at` vectors (recycled), character `at` for a numeric covariate, and `at` names outside the model (ignored). | Each refused by name (Section 7.1). |
+| Inverted and zero-width bins, `NA` object IDs, a lone `distbegin`, and repeated `model_id`s in a hand-built model set were accepted, then failed in `mrds` or gave a misleading message. | Each refused by name. |
+| Supplied `breaks` running past the limits got a message telling the user to supply `breaks` reaching them. | Message names the overrun. |
+| Script 03 stopped with `keys <- "unif"` and an adjustment set; script 04 failed cryptically when nothing fitted or `chosen` was not fitted, and printed `cvm_p` for binned fits. | Fixed. |
+| Tibbles produced about 12 `mrds` warnings per candidate. | Converted to a data frame. |
+| `left = 0` triggered the gamma double-count warning; `order = Inf` gave an unrelated error; long formulas left runs of spaces in labels; the view-window functions recycled mismatched lengths; an unnamed column crashed `detection_structure()`; summaries read "0 none distances". | Fixed. |
+| Documentation: the availability vignette listed two view-window geometries of three; `month` was called an ordered factor; the code guide misstated `perception_structure()` and one cross-reference; the plan called all six regression tests snapshots. | Corrected. |
+| Tests that could not fail: `converged_only` with no failed candidate; a delta-method band never checked against a value; a "without narwcr" test run with narwcr installed; a `cds` pattern that also matched `mcds`; untested branches in `diagnose_sweep()`, binned attrition, and the pipeline scripts. | Each asserts its behaviour now; `has_narwcr()` lets the fallback be tested; the pipeline scripts have end-to-end tests. |
+
+### 10.2 Second audit, 2026-11-12
 
 Three independent auditors (statistical correctness; R code and edge cases;
 documentation and tests against the code) reviewed the package. Findings
@@ -556,7 +626,7 @@ reported by more than one are marked †.
 | Documentation: the curve and `average.p` were said to differ by "a fraction of a percent" (3.5% on the package's fixture); `selection_table()`, `availability()` and package help misstated their return or scope; `NEWS.md` described a test that no longer exists; `docs/01-plan.md` gave a stale test count and an AIC claim the snapshot contradicts; data help called Ganley et al. both paywalled and CC-BY. | Each corrected. |
 | Tests that could not fail: a blind-spot test matching text the code never prints; a failure test asserting only `is.logical()`; a covariance test asserting only inequality; an `mcds` snapshot that never checked `mcds`. | Each asserts the behaviour now. |
 
-### 10.2 Found during the documentation rewrite, 2026-11-12
+### 10.3 Found during the documentation rewrite, 2026-11-12
 
 | Defect | Correction |
 |--------------|----------|
@@ -566,7 +636,7 @@ reported by more than one are marked †.
 | `build_selection_table()` carried two unused locals. | Removed. |
 | The adjustment-model snapshot failed CI on Linux and Windows: the monotonicity constraint's optimiser gives `p` differing in the fourth decimal across platforms (0.3337 against 0.3338), and two models 0.0006 AIC apart swapped rows. | That test compares against reference values with a 0.1% relative tolerance, rows in locale-independent order. The five unconstrained snapshots are unchanged. |
 
-### 10.3 First audit, 2026-11-04
+### 10.4 First audit, 2026-11-04
 
 | Defect | Correction |
 |--------------|----------|
@@ -582,11 +652,11 @@ reported by more than one are marked †.
 
 ## 11. Limitations
 
-- `onset_shape()` uses `distbegin` for binned data, where a 20-bin histogram
-  of bin starts carries little information about the onset. Its verdict is
-  meaningful for exact distances only.
+- `onset_shape()` classifies binned data by bin midpoints, where a 20-bin
+  histogram of a few midpoints carries little information about the onset.
+  Its verdict is meaningful for exact distances only.
 - Convergence of marginal candidates depends on the random state (Section
-  5.2). The sweep does not set a seed.
+  5.3). The sweep does not set a seed.
 - `prepare_distance_data()` refuses a flatfile carrying both `distance` and
   `distbegin`/`distend` values, including one in which `distance` is the
   interval midpoint.
@@ -595,8 +665,21 @@ reported by more than one are marked †.
   produce one.
 - `at =` rebuilds the scale design matrix only. A model with a shape formula
   would ignore `at` for the shape; `model_set()` never builds one.
+- Script 05 takes availability at the start of the fitted strip, the
+  trackline or `left`. Laake et al. (1997) also average availability over the
+  strip, weighted by the detection function; that is not implemented.
+- Ganley et al. (2019) give 51.22 s as the time in view at their effective
+  trackline, which with their 100 m left truncation may sit at 100 m rather
+  than 0. `view_window_aerial()` measures `distance` from wherever
+  `trackline` was calibrated; the user must match the two.
+- About 1.4% of lines are not reached by the tests. They are defensive
+  guards: `check_mrds()` and the `mrds` warning in `diagnose_sweep()` (mrds
+  absent); two error paths inside `narwc_vocabulary()` (narwcr present but
+  failing); and `try()` fallbacks in `fit_summary()`, `fit_gof()` and
+  `availability_se()` for internal failures that ordinary data does not
+  produce.
 - The vignettes and tests use synthetic data. No real NARWC extract was swept
-  in this audit.
+  in any audit.
 
 ## 12. Verification performed
 
@@ -613,6 +696,10 @@ reported by more than one are marked †.
 | `R CMD check --no-manual`, after the documentation rewrite | 0 errors, 0 warnings, 0 notes; 521 expectations pass, 0 fail, 0 skipped, 0 test warnings; both vignettes build |
 | `hn+cos(2,3)` against `Distance::ds(order = c(2, 3))` | AIC 2179.705 both; 3 parameters |
 | Uniform key with a covariate, before fix | `unif+cos1 bf` and `unif+cos1`: 1 parameter each, AIC 1633.22 each |
+| Blind-spot false-positive rate, hazard-rate with no blind spot, 300 simulations | 2% rule alone 19% (n = 40), 8% (n = 60); with the spacing test 5% and 2.3% |
+| Binned flatfile with `distance_source`, before and after | 0 of 2 candidates fitted; after, 2 of 2, AIC unchanged from the same data without the column (hn 631.39) |
+| Test coverage (`covr`), after the third audit | 98.6% of lines. Every exported and internal function is exercised; the uncovered lines are the defensive guards listed in Section 11 |
+| `R CMD check --no-manual`, after the third audit | 0 errors, 0 warnings, 0 notes; 607 expectations pass, 0 fail, 0 skipped, 0 test warnings; both vignettes build |
 
 ## 13. Planned work
 

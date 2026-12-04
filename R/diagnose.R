@@ -1,7 +1,7 @@
 #' Check a sweep's inputs before fitting
 #'
 #' Runs the checks a sweep would run, without calling `mrds::ddf()`, and prints
-#' a report of problems found. Use it before [sweep_models()] to catch a
+#' a report of the problems found. Run it before [sweep_models()] to catch a
 #' misconfiguration in seconds, instead of after a sweep that errors inside
 #' `mrds` or returns a table that looks valid but is not.
 #'
@@ -10,81 +10,98 @@
 #' @section How it works:
 #' Each finding is printed as one line marked `ok`, `note`, `WARN` or `FAIL`.
 #' A `note` is a fact about how the survey was flown (for example, a single
-#' observer team); it does not count as a problem. `WARN` and `FAIL` lines
-#' count as problems. A failure marked "stops" below ends the report early.
+#' observer team). It does not count as a problem. `WARN` and `FAIL` lines do.
+#' A failure marked "stops" below ends the report early.
 #'
 #' 1. Refuse to run if `truncation` is missing (an error, not a report line).
-#' 2. Toolchain: check `mrds` is installed (`WARN` if not).
+#' 2. Toolchain: `WARN` if `mrds` is not installed.
 #' 3. Data: read the table with [detection_structure()].
 #'    * `FAIL` and stop if it cannot be read.
-#'    * `FAIL` if it has no distances; otherwise report the count and type.
+#'    * Report the row count and the distances. `FAIL` if there are no
+#'      distances, or exact and binned distances are mixed; step 4 then
+#'      stops the report.
 #'    * `WARN` for each pair of columns that name the same variable.
 #'    * `WARN` for each analysis whose structure is incomplete (`supported`
 #'      is `NA`), such as a partial double-observer setup.
 #'    * `note` if perception bias cannot be estimated or there is no `size`
 #'      column.
 #' 4. Truncation: run [prepare_distance_data()].
-#'    * Its warnings are printed as `WARN` lines. Its errors are printed as a
-#'      `FAIL` line and stop the report.
+#'    * Its warnings are printed as `WARN` lines. An error is printed as a
+#'      `FAIL` line and stops the report.
 #'    * Report how many rows were kept, and how many were dropped for each
 #'      reason.
 #'    * `WARN` if truncation removes more than 50% of the rows that have a
 #'      distance.
 #' 5. Sample size: `FAIL` below 40 detections after truncation, `WARN`
 #'    below 60, `ok` otherwise (Buckland et al. 2001).
-#' 6. Model set: build the default [model_set()] or check the one given.
-#'    `FAIL` and stop if that errors; otherwise list the candidates.
-#' 7. Blind spot: see the section below.
+#' 6. Model set: build the default [model_set()], or check the one given
+#'    (a model set with no repeated `model_id`). `FAIL` and stop if either
+#'    errors; otherwise list the candidates.
+#' 7. Blind spot: see the next section.
 #' 8. Covariates: `FAIL` if a formula names a column not in `data`.
 #'    Otherwise `WARN` for a covariate with only one value, and for one with
-#'    missing values (mrds drops those rows).
+#'    missing values. `mrds` refuses a fit with missing covariate values, so
+#'    the candidates that use it fail.
 #' 9. Print a reminder that g(0) = 1 is assumed unless corrected at the
 #'    abundance step. g(0) is the detection probability on the trackline. An
 #'    error in it scales every candidate equally, so no check here can detect
 #'    it. See [g0()].
 #' 10. Print a final line: no problems found, or problems above.
 #'
-#' The constant and missing-value covariate checks use the rows that will be
-#' fitted, after truncation, since mrds never sees the rest.
+#' The single-value and missing-value covariate checks use only the rows that
+#' will be fitted, after truncation. `mrds` never sees the rest.
 #'
 #' @section Blind-spot check:
 #' A *blind spot* is a strip next to the trackline where the platform cannot
-#' see, such as beneath an aircraft. It shows as no detections close to the
-#' line.
+#' see, such as beneath an aircraft. It shows as an empty strip: no
+#' detections close to the line.
 #'
-#' The check fires when the nearest detection in the input data is more than
-#' 2% of `truncation` from the line. Every dataset has a smallest distance, so
-#' a nonzero nearest distance alone is not evidence of a blind spot. The 2%
-#' threshold is a heuristic.
+#' Every dataset has a nearest detection, so an empty strip alone is not
+#' evidence. A blind spot is reported only when both of these hold:
 #'
-#' There are two treatments, and they are alternatives: left truncation
-#' (`left`), or the gamma key, which models detection rising from zero at the
-#' line. The check reports:
+#' 1. The nearest detection in the input data, before truncation, is more
+#'    than 2% of `truncation` from the line. The 2% threshold is a heuristic.
+#' 2. The empty strip is wider than chance would give. If detection density
+#'    is flat near the line, the gap from 0 to the nearest detection behaves
+#'    like the gaps between the next detections. The strip is unusual when
+#'    the first gap exceeds \eqn{k(0.05^{-1/k} - 1)} times the mean of the
+#'    next \eqn{k = 10} gaps. Under a flat density this happens 5% of the
+#'    time. The test is skipped, and the condition taken as met, for binned
+#'    data or for 10 or fewer exact distances.
+#'
+#' There are two treatments for a blind spot, and they are alternatives: left
+#' truncation (`left`), or the gamma key, which models detection rising from
+#' zero at the line. `left = 0` counts as no left truncation. The check
+#' reports the first row that applies:
 #'
 #' | Situation | Result |
 #' |---|---|
-#' | Gamma key in the set and `left` set (blind spot or not) | `WARN`: the blind spot is counted twice. |
-#' | Blind spot, `left` set, no gamma key | `ok` |
-#' | Blind spot, abrupt onset | `WARN`: a hard edge, which `left` removes and no key function fits, gamma included. |
-#' | Blind spot, gradual onset, gamma key in set | `ok` |
-#' | Blind spot, too few detections (under 40) to classify the onset, gamma key in set | `note` |
-#' | Blind spot, neither `left` nor gamma | `WARN` |
+#' | Gamma key in the set and `left` above 0 (blind spot or not) | `WARN`: the blind spot is counted twice. |
+#' | Blind spot, and `left` is at most 2% of `truncation` short of the nearest detection | `ok`: the empty strip is removed. |
+#' | Blind spot, and `left` is more than 2% of `truncation` short of the nearest detection | `WARN`: part of the empty strip is still inside the fit. |
+#' | Blind spot, no `left`, abrupt onset | `WARN`: a hard edge, which `left` removes and no key function fits, gamma included. |
+#' | Blind spot, no `left`, gamma key in the set, too few detections (under 40) to classify the onset | `note` |
+#' | Blind spot, no `left`, gamma key in the set, gradual onset | `ok` |
+#' | Blind spot, no `left`, no gamma key | `WARN`: neither treatment is in use. |
+#' | No blind spot | Nothing is printed. |
 #'
 #' *Abrupt onset* means detections start at close to their peak rate just
-#' beyond the empty strip. The range from the nearest detection to
-#' `truncation` is cut into 20 equal bins. The onset is abrupt when the first
-#' bin's count is more than 60% of the largest bin's count. A geometric edge
-#' (a window frame, a hull) gives this shape. A gradual decline in
-#' detectability toward the line instead gives a rising first few bins, which
-#' is what the gamma key fits. The test needs at least 40 detections; with
-#' fewer, the onset is not classed as abrupt.
+#' beyond the empty strip. It is judged on the truncated data; binned data
+#' use bin midpoints. The range from the nearest detection to `truncation` is
+#' cut into 20 equal bins. The onset is abrupt when the first bin's count is
+#' more than 60% of the largest bin's count. A geometric edge (a window
+#' frame, a hull) gives this shape. A gradual decline in detectability
+#' toward the line gives rising counts over the first few bins instead,
+#' which is the shape the gamma key fits. With fewer than 40 detections the
+#' onset is not classified.
 #'
 #' @param data Data frame, one row per detection, in the form
 #'   [sweep_models()] takes.
 #' @param models A [model_set()], or `NULL` (default) for the default set.
 #' @param truncation Number. Right truncation distance, in the units of the
 #'   distances. Required, as for a sweep.
-#' @param left Number or `NULL` (default). Left truncation distance.
+#' @param left Number or `NULL` (default). Left truncation distance. `NULL`
+#'   or 0 means no left truncation.
 #' @param breaks Numeric vector or `NULL` (default). Bin cutpoints for binned
 #'   data; derived from the bins when `NULL`.
 #'
@@ -171,11 +188,12 @@ diagnose_sweep <- function(data, models = NULL, truncation, left = NULL,
     return(invisible(list(structure = NULL)))
   }
   # 3b. Report the number and type of distances.
-  if (identical(struct$summary$type, "none")) {
-    fail(struct$summary$n, " rows, and no distances in them")
+  # No distances, or exact and binned mixed, cannot be fitted; the guards
+  # below refuse both, and say why.
+  if (struct$summary$type %in% c("none", "both")) {
+    fail(struct$summary$n, " rows, ", describe_distances(struct$summary))
   } else {
-    pass(struct$summary$n, " rows, ", struct$summary$n_distances, " ",
-         struct$summary$type, " distances")
+    pass(struct$summary$n, " rows, ", describe_distances(struct$summary))
   }
 
   # 3c. Two columns naming one variable. This is ambiguous, not just
@@ -295,20 +313,29 @@ diagnose_sweep <- function(data, models = NULL, truncation, left = NULL,
 
   # 7a. Decide whether there is a blind spot. Every dataset has a smallest
   # distance, so "nearest > 0" alone would fire on every survey. A blind spot
-  # is an empty strip that is wide against the truncation; 2% is a heuristic.
-  # `nearest` comes from the input data, before truncation.
+  # is an empty strip wider than 2% of the truncation (a heuristic) and wider
+  # than chance would give (empty_strip_unusual()). `nearest` comes from the
+  # input data, before truncation.
   blind <- !is.na(nearest) && is.finite(nearest) &&
-    nearest > 0.02 * truncation
+    nearest > 0.02 * truncation &&
+    empty_strip_unusual(data, nearest)
 
   # 7b. Report, by treatment in use. Gamma with `left` is warned about even
-  # without a detected blind spot.
-  if (has_gamma && !is.null(left)) {
+  # without a detected blind spot. `left = 0` is no left truncation.
+  left_set <- !is.null(left) && left > 0
+  if (has_gamma && left_set) {
     warn("the set contains the gamma key and `left` is set. Both describe a ",
          "platform that cannot see beneath itself, so together they count the ",
          "blind spot twice")
-  } else if (blind && !is.null(left)) {
+  } else if (blind && left_set && nearest - left <= 0.02 * truncation) {
     pass("empty strip to ", signif(nearest, 4), " removed by left truncation at ",
          left)
+  } else if (blind && left_set) {
+    # `left` set, but well short of the empty strip: most of it is still
+    # inside the fitted range.
+    warn("no detections inside ", signif(nearest, 4), ", but `left` is ", left,
+         ", so the empty strip from ", left, " to ", signif(nearest, 4),
+         " is still inside the fit. Set `left` near ", signif(nearest, 4))
   } else if (blind) {
     # Classify the onset on the truncated data: "abrupt", "gradual", or
     # "unknown" when there are too few detections to tell.
@@ -353,9 +380,8 @@ diagnose_sweep <- function(data, models = NULL, truncation, left = NULL,
   } else if (length(wanted)) {
     pass("covariates present: ", paste(wanted, collapse = ", "))
     # A covariate with one distinct value cannot explain variation in
-    # detection.
-    # Checked on the rows that will be fitted: rows with no distance, or
-    # beyond the truncation, are dropped before mrds sees their covariates.
+    # detection. Both checks use the rows that will be fitted: rows dropped
+    # by prepare_distance_data() never reach mrds.
     kept <- prepared$data
     constant <- wanted[vapply(kept[wanted], function(x)
       length(unique(x[!is.na(x)])) < 2L, logical(1))]
@@ -364,11 +390,13 @@ diagnose_sweep <- function(data, models = NULL, truncation, left = NULL,
            "value, which cannot inform detection: ",
            paste(constant, collapse = ", "))
     }
-    # mrds drops rows with a missing covariate, shrinking the sample silently.
+    # mrds refuses a fit whose covariates have missing values, so every
+    # candidate using one of these fails.
     missing_cov <- wanted[vapply(kept[wanted], anyNA, logical(1))]
     if (length(missing_cov)) {
       warn("covariate", if (length(missing_cov) > 1) "s" else "",
-           " with missing values, which mrds drops rows for: ",
+           " with missing values, which mrds refuses to fit - candidates ",
+           "using them will fail. Drop or fill those rows: ",
            paste(missing_cov, collapse = ", "))
     }
   }
@@ -387,11 +415,31 @@ diagnose_sweep <- function(data, models = NULL, truncation, left = NULL,
 }
 
 
+# Is the empty strip next to the line wider than chance would give?
+# Inputs: the input detection table, its nearest distance, and the number of
+# gaps `k` to compare against. Returns TRUE or FALSE.
+# If detection density is roughly flat near the line, the gap from 0 to the
+# nearest detection is distributed like the gaps between the next ones
+# (exponential spacings). The ratio of the first gap to the mean of the next
+# k exceeds k * (0.05^(-1/k) - 1) with probability 0.05, so a larger ratio is
+# evidence of a blind spot. The 2% rule alone flagged ordinary surveys of
+# 40-60 detections up to a fifth of the time. Binned data have no spacings to
+# compare, and k or fewer exact distances are too few. Both return TRUE, so
+# the 2% rule alone decides.
+empty_strip_unusual <- function(data, nearest, k = 10L) {
+  x <- if ("distance" %in% names(data)) data$distance else NULL
+  x <- sort(x[!is.na(x)])
+  if (length(x) <= k) return(TRUE)
+  gaps <- diff(x[seq_len(k + 1L)])
+  nearest > k * (0.05^(-1 / k) - 1) * mean(gaps)
+}
+
 # Classify the near edge of the distance distribution as "abrupt", "gradual"
 # or "unknown".
-# Inputs: prepared data (`distance`, or `distbegin` for binned data), the
-# nearest detection distance `nearest`, the truncation, and the number of bins.
-# Returns one of the three strings.
+# Inputs: prepared data, the nearest detection distance `nearest`, the
+# truncation, and the number of bins. Returns one of the three strings.
+# Prepared binned data carry bin midpoints in `distance`, so those are used;
+# `distbegin` is a fallback for a table with no `distance` column.
 #
 # Why: the two shapes need different treatments, and the difference is
 # visible without fitting. A geometric cutoff (an aircraft's window frame, a
@@ -401,7 +449,7 @@ diagnose_sweep <- function(data, models = NULL, truncation, left = NULL,
 # trackline ramps up instead, which is the shape the gamma key fits. No key
 # function is discontinuous, so none fits a hard edge.
 onset_shape <- function(data, nearest, truncation, bins = 20L) {
-  # 1. Take the distances; for binned data, the bin starts.
+  # 1. Take the distances (bin midpoints for prepared binned data).
   x <- if ("distance" %in% names(data)) data$distance else data$distbegin
   x <- x[!is.na(x)]
   # 2. Too few detections, or no usable edge: cannot classify.

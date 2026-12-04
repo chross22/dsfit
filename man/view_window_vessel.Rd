@@ -47,6 +47,8 @@ the bow, speed \eqn{v} and perpendicular distance \eqn{x}:
 
 \deqn{w(x) = \frac{\sqrt{r^2 - x^2} - x/\tan\theta}{v}}
 \enumerate{
+\item \code{radius}, \code{speed}, \code{angle} and \code{distance} must each have length 1 or a
+common length, as in \code{\link[=availability]{availability()}}.
 \item The animal crosses the search radius when it is \eqn{\sqrt{r^2 - x^2}}
 ahead of the vessel (zero if \eqn{x > r}).
 \item Its bearing passes the edge of the search angle when it is

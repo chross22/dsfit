@@ -59,8 +59,8 @@ package does not replace it. Two reasons to go a level down for a sweep:
 ## 3. What is built
 
 `model_set()`, `sweep_models()`, `selection_table()`, `prepare_distance_data()`,
-and a `print()` method. The test suite includes six snapshots over the selection
-table.
+and a `print()` method. The test suite pins the selection table in six
+regression tests.
 
 Left truncation is here too, as `sweep_models(left = )` — the statistically
 correct treatment of a blind spot beneath the platform, rather than shifting
@@ -82,6 +82,8 @@ invalidates a ranking rather than failing:
 | Bins must tile | Otherwise they define no cutpoints | error |
 | Bins must reach the truncation | Otherwise there is unaccounted effort between the last bin and the width | error |
 | Bins must start at `left` (or 0) | Otherwise there is unaccounted effort between the start of the fit and the first bin | error |
+| Binned `truncation` and `left` fall on bin edges | A limit inside a bin would drop the bin's detections while the fit still covers part of it | error |
+| Bins run forwards | `distend` not above `distbegin` is a recording error that `mrds` reports with an unrelated message | error |
 | No break-off distances | `distance_source == "break_off"` is a slant distance, not a perpendicular one | error |
 | Circling distances are flagged | `distance_source == "circling"` is perpendicular but fixed minutes after detection | warn |
 | Uniform key needs adjustments | A flat detection function is a strip transect | warn and drop |
@@ -94,8 +96,9 @@ The selection table carries, per model: `aic`, `delta_aic`, `n_par`, `p`,
 `p_se`, `p_cv`, `esw`, `cvm_p`, `chisq_p`, `converged`.
 
 `esw` is there because it is what propagates into density, and two models within
-2 AIC of one another can imply materially different abundance. On the package's
-own example, `hn`, `gamma` and `hr` span 120 to 151 in `esw` — a 26% spread.
+2 AIC of one another can imply materially different abundance. In the
+`sweep_models()` example, `hn`, `gamma` and `hr` span 120 to 151 in `esw` — a
+26% spread.
 `gamma` and `hr` are 0.26 AIC apart (9.92 and 10.18 behind `hn`), and differ
 by 31 in `esw`.
 
@@ -116,9 +119,11 @@ silently change which model wins. The whole table is pinned rather than the
 winner alone — a swap between models 3 and 4 is the same change arriving early.
 
 Six of them, over key functions, adjustment series and orders, the binned
-likelihood, covariate models, left truncation, and what the sweep prints. Values
-are rounded to a precision an optimiser can be expected to reproduce across
-platforms; the fixtures behind them are fixed in
+likelihood, covariate models, left truncation, and what the sweep prints. Five
+are text snapshots, rounded to a precision an optimiser reproduces across
+platforms. The adjustment test compares with a 0.1% tolerance instead: its
+fits are under the monotonicity constraint, whose optimiser differs between
+platforms in the fourth decimal. The fixtures behind all six are fixed in
 `tests/testthat/helper-fixtures.R`.
 
 Writing them turned up a live bug: a candidate that failed to fit was dropped
@@ -131,7 +136,8 @@ class of error this layer exists to catch.
 `availability()` computes the availability component from dive intervals and
 the platform's time in view, and `g0()` assembles the components: a **keyed
 table**, not a value, with rows of `component` x `value` x `se`, multiplied
-together and the variance propagated by delta method.
+together and the variance propagated by delta method. The time in view is
+taken at the trackline (or at `left`), where `g(0)` is defined.
 
 Keyed, because a scalar is the error. Ganley et al. (2019) measured right whale
 availability in Cape Cod Bay varying by month from 0.27 in January to 0.91 in

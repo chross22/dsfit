@@ -10,7 +10,8 @@
 #   - perception: was an available animal seen? Needs a double-observer
 #     study; usually taken from another source.
 #
-# Input:  dive intervals and platform geometry (settings below)
+# Input:  dsfit-output/02-settings.rds (for `left`), dive intervals and
+#         platform geometry (settings below)
 # Output: dsfit-output/05-g0.rds
 
 library(dsfit)
@@ -23,10 +24,15 @@ out_dir <- "dsfit-output"
 # row per key (month here). The shipped example is invented; use your own.
 dives <- example_dive_intervals
 
-# Time an animal stays in view (s). Aircraft side window: time on the
-# trackline plus seconds gained per metre out, here at 500 m.
+# Time an animal stays in view (s), for an aircraft side window: time on the
+# trackline plus seconds gained per metre out. g(0) is detection on the
+# trackline, so the window is taken where the fitted strip starts: 0, or
+# `left` if step 2 set one. A window further out is longer, and would make
+# availability too high and abundance too low.
+settings <- readRDS(file.path(out_dir, "02-settings.rds"))
+at_line <- if (is.null(settings$left)) 0 else settings$left
 window <- view_window_aerial(trackline = 51.22, speed = 51.4, slope = 0.03,
-                             distance = 500)
+                             distance = at_line)
 
 # Perception: value and SE from a double-observer study, and where it came
 # from. NA key applies it to every month.

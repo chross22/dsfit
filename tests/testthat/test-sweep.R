@@ -140,8 +140,15 @@ test_that("a failed fit does not slide the other models onto wrong rows", {
 })
 
 test_that("converged_only controls what the table shows", {
-  sw <- sweep_fx(exact_data(), model_set(c("hn", "hr")), truncation = 400)
-  expect_equal(nrow(selection_table(sw, converged_only = FALSE)), nrow(sw$table))
+  # One candidate fails for certain (a covariate not in the data), so the
+  # two settings must differ.
+  sw <- suppressWarnings(sweep_fx(
+    exact_data(), model_set("hn", formula = list(~1, ~absent)),
+    truncation = 400
+  ))
+  expect_equal(selection_table(sw)$model_id, "hn")
+  expect_setequal(selection_table(sw, converged_only = FALSE)$model_id,
+                  c("hn", "hn absent"))
 })
 
 test_that("the sweep reports what it did and what it assumes", {
@@ -251,4 +258,32 @@ test_that("models must be a model set", {
                "built by `model_set\\(\\)`")
   expect_error(sweep_fx(exact_data(), model_set()[0, ], truncation = 400),
                "no candidates")
+})
+
+test_that("printing a sweep of more than five models says how many more", {
+  sw <- sweep_fx(exact_data(), model_set(c("hn", "hr"),
+                                         formula = list(~1, ~object, ~I(object^2))),
+                 truncation = 400)
+  out <- utils::capture.output(print(sw))
+  expect_true(any(grepl("and 1 more", out)))
+})
+
+test_that("summary helpers return NA rather than failing", {
+  expect_true(is.na(scalar(numeric(0))))
+  expect_true(is.na(scalar(c(1, 2))))
+  expect_equal(scalar(3L), 3)
+  expect_equal(first_line(" \n "), " \n ")
+})
+
+test_that("left = 0 is no left truncation, and gamma does not warn with it", {
+  expect_no_warning(sweep_fx(exact_data(), model_set(c("hn", "gamma")),
+                             truncation = 400, left = 0))
+  expect_warning(sweep_fx(exact_data(), model_set(c("hn", "gamma")),
+                          truncation = 400, left = 10), "blind spot twice")
+})
+
+test_that("a model set with repeated candidates is refused", {
+  ms <- rbind(model_set("hn"), model_set(c("hn", "hr")))
+  expect_error(sweep_fx(exact_data(), ms, truncation = 400),
+               "repeated candidates: hn")
 })

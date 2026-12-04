@@ -18,10 +18,11 @@ An object of class \code{dsfit_structure}, a list with:
 (the question), \code{supported} (\code{TRUE}, \code{FALSE}, or \code{NA} where the
 structure is ambiguous or incomplete) and \code{detail} (the reason).}
 \item{\code{summary}}{A list: \code{n} (rows), \code{n_distances} (non-missing
-distances), \code{type} (\code{"exact"}, \code{"binned"}, \code{"both"} or \code{"none"}),
-\code{covariates} (candidate covariate names), \code{duplicates} (named list of
-column-name pairs naming one variable) and \code{nearest} (smallest
-distance, or smallest \code{distbegin} for binned data; \code{NA} if none).}
+distances; the exact ones when both types are present), \code{type}
+(\code{"exact"}, \code{"binned"}, \code{"both"} or \code{"none"}), \code{covariates}
+(candidate covariate names), \code{duplicates} (named list of the columns
+that name one variable) and \code{nearest} (smallest \code{distance}, or
+smallest \code{distbegin} for binned data; \code{NA} if none).}
 }
 }
 \description{
@@ -35,8 +36,10 @@ it on a new dataset to see what can be done with it before choosing models.
 \item Classify the distances as \code{"exact"} (a non-missing \code{distance}),
 \code{"binned"} (a non-missing \code{distbegin}, with \code{distend} present), \code{"both"}
 or \code{"none"}.
-\item Answer seven questions, one row each (table below).
-\item Find columns that name the same variable twice (see below).
+\item Answer the first four questions: fitting a detection function, the two
+goodness-of-fit tests, and covariate models (table below).
+\item Find columns that name the same variable (see below).
+\item Answer the last three: perception bias, availability and group size.
 \item Record the nearest detection distance, where a blind spot beneath the
 platform would show.
 }
@@ -71,6 +74,7 @@ This function states that limit explicitly.
 
 A column is a candidate covariate if all of the following hold:
 \itemize{
+\item It has a name. An unnamed column cannot be put in a formula.
 \item It is not a structural column: \code{object}, \code{distance}, \code{distbegin},
 \code{distend}, \code{observer}, \code{detected}, \code{size}, \code{Region.Label}, \code{Area},
 \code{Sample.Label}, \code{Effort}, \code{detected_by}, \code{sample}, \code{distance_source}, or
@@ -86,8 +90,9 @@ distinct non-missing value.
 
 Candidates that NARWC records once per survey leg (sea state, visibility,
 glare, altitude, platform) are listed as survey conditions. The NARWC
-vocabulary comes from the \code{narwcr} package when it is installed. Without
-it, only the structural names above are used.
+vocabulary (per-sighting columns, per-leg columns and aliases) comes from
+the \code{narwcr} package when it is installed. Without it, only the structural
+names above are used, and no aliases are resolved.
 }
 
 \section{Duplicate columns}{

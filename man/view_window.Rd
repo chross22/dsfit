@@ -36,7 +36,8 @@ perpendicular distance \eqn{x} is crossed along a chord of length
 \deqn{w(x) = \frac{2\sqrt{r^2 - x^2}}{v}}
 
 The window is widest on the trackline, shrinks with distance, and is \code{0}
-beyond the radius.
+beyond the radius. \code{radius}, \code{speed} and \code{distance} must each have length 1
+or a common length, as in \code{\link[=availability]{availability()}}.
 }
 
 \section{Which platform this fits}{

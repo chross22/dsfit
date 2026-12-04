@@ -211,9 +211,10 @@ test_that("columns narwcr does not know are still offered", {
 test_that("classification works without narwcr installed", {
   # The fallback is the mrds and flatfile names alone, which is right for
   # non-NARWC data and merely less informed for NARWC data.
+  local_mocked_bindings(has_narwcr = function() FALSE)
   vocab <- narwc_vocabulary()
-  expect_type(vocab, "list")
-  expect_named(vocab, c("structural", "conditions", "aliases"))
+  expect_equal(vocab, list(structural = character(0),
+                           conditions = character(0), aliases = list()))
 
   d <- exact(120)
   d$beaufort <- rep(0:4, 24)
@@ -306,4 +307,29 @@ test_that("column vocabulary is matched without regard to case", {
   s <- detection_structure(d)
   expect_false(any(c("latitude", "LATITUDE") %in% s$summary$covariates))
   expect_equal(length(s$summary$duplicates), 2)
+})
+
+test_that("a column with no name is not a covariate, and does not fail", {
+  d <- exact(120)
+  d$beaufort <- rep(0:4, 24)
+  names(d)[ncol(d)] <- ""
+  expect_no_error(s <- detection_structure(d))
+  expect_false("" %in% s$summary$covariates)
+})
+
+test_that("summaries describe no distances and mixed distances in words", {
+  none <- utils::capture.output(print(detection_structure(exact(5)[0, ])))
+  expect_true(any(grepl("0 rows, no distances", none)))
+  both <- data.frame(distance = c(10, NA), distbegin = c(NA, 0),
+                     distend = c(NA, 50))
+  out <- utils::capture.output(print(detection_structure(both)))
+  expect_true(any(grepl("exact and binned distances mixed", out)))
+})
+
+test_that("an observer column with one team says value, not values", {
+  d <- exact(10)
+  d$observer <- 1
+  d$detected <- 1
+  expect_match(detail(detection_structure(d), "estimate perception bias"),
+               "takes only 1 value;")
 })

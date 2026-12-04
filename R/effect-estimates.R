@@ -7,19 +7,21 @@
 #' distance \eqn{x} from the trackline is detected.
 #'
 #' @section How it works:
-#' 1. `interval` and `scale` are checked. `"auto"` becomes `"se"`, and
-#'    `"cri"` is refused.
+#' 1. The arguments are checked. `interval = "auto"` becomes `"se"`, and
+#'    `"cri"` is refused. `model` must be a fitted `ddf` object; `NULL` is
+#'    refused by name. `level` must be a single number in (0, 1).
 #' 2. `var` is checked: only `"distance"` is accepted.
 #' 3. A grid of `n` distances is built from the left truncation distance (0 if
 #'    none) to the right truncation width.
-#' 4. If `at` is given, the named covariates are set to those values.
+#' 4. If `at` is given, each named covariate is set to its value for every
+#'    detection. The checks are listed under `at` below.
 #' 5. \eqn{g(x)} is evaluated at every grid distance for every observed
 #'    covariate combination, and the curves are averaged.
 #' 6. The standard error at each distance is computed by the delta method
 #'    from the fitted parameters and their inverse Hessian.
 #' 7. The lower and upper bounds are the estimate minus and plus one standard
-#'    error (`"se"`) or a normal quantile times it (`"ci"`), clamped to
-#'    `[0, 1]`.
+#'    error (`"se"`) or a normal quantile times it (`"ci"`). They are clamped
+#'    to `[0, 1]`, but never moved past the estimate.
 #'
 #' @section What the curve is:
 #' The curve is \eqn{g(x)} conditional on the animal being available to be
@@ -31,10 +33,11 @@
 #' A model with detection covariates has one \eqn{g(x)} per covariate
 #' combination. This function averages those curves over the covariate values
 #' of the detected animals. It does not evaluate one curve at the mean
-#' covariate values, which is a different and less meaningful quantity.
+#' covariate values, which is a different quantity.
 #'
 #' `at` fixes named covariates at chosen values. Covariates not named in `at`
-#' are still averaged over their observed values.
+#' are still averaged over their observed values. To compare curves at several
+#' values, call the function once per value.
 #'
 #' @section Relation to `esw` and average detection probability:
 #' The average detection probability \eqn{p} is the mean of \eqn{g(x)} over the
@@ -49,23 +52,28 @@
 #' the inverse of its own detection probability. This curve is the plain mean
 #' over the detected animals, \eqn{(1/n) \sum g(x \mid z_i)}, which is the right
 #' curve to compare with a histogram of their distances. On the package's
-#' covariate test fixture (half-normal, `~bf`, width 400) the plain mean is
-#' 0.401 and `average.p` is 0.388, a difference of 3.5%. The area under this
-#' curve therefore does not reproduce `esw` exactly for a covariate model.
+#' covariate test data (`covariate_data()` in `tests/testthat/helper-fixtures.R`,
+#' half-normal, `~bf`, width 400) the plain mean is 0.401 and `average.p` is
+#' 0.388, a difference of 3.5%. The area under this curve therefore does not
+#' reproduce `esw` exactly for a covariate model.
 #'
 #' @section The interval:
 #' \eqn{g(x)} is a fixed function of the fitted parameters, so its uncertainty
 #' comes from theirs. The Jacobian of \eqn{g} with respect to the parameters is
 #' computed numerically and combined with the inverse Hessian (the delta
 #' method). Bounds are clamped to `[0, 1]`, so a bound at 0 or 1 is a limit,
-#' not an estimate. If the Hessian cannot be inverted, a warning is given and
-#' the bounds are `NA`.
+#' not an estimate. An adjustment model fitted without a monotonicity
+#' constraint can put \eqn{g(x)} above 1; the band then still contains the
+#' curve. If the Hessian cannot be inverted, a warning is given and the bounds
+#' are `NA`.
 #'
 #' `fancyfx` sends models it does not recognise to `marginaleffects`, which
 #' finds no predictors in a `ddf` object. This method is what lets a `ddf` be
 #' plotted.
 #'
-#' @param model A fitted `ddf` object, from `mrds::ddf()` or [sweep_models()].
+#' @param model A fitted `ddf` object, from `mrds::ddf()` or [sweep_models()]
+#'   (for example `sw$fits[["hn"]]`). `NULL`, which a failed or misnamed
+#'   candidate gives, is an error.
 #' @param var Must be `"distance"`. Plotting detectability against a covariate
 #'   is not supported.
 #' @param scale Accepted for compatibility with the generic and ignored. The
@@ -73,10 +81,14 @@
 #' @param interval `"se"` for plus and minus one standard error, `"ci"` for a
 #'   confidence interval at `level`, or `"auto"` (the default) for `"se"`.
 #'   `"cri"` is an error, because there is no posterior.
-#' @param level Confidence level, used only when `interval = "ci"`.
+#' @param level Confidence level: a single number in (0, 1). Always checked;
+#'   used only when `interval = "ci"`.
 #' @param n Number of distances at which to evaluate \eqn{g(x)}.
 #' @param at Named list of covariate values to fix, or `NULL` (default) to
-#'   average over the observed covariate values.
+#'   average over the observed covariate values. Each name must be a covariate
+#'   in the model's formula; a column in the data but not the formula is an
+#'   error. Each value must be a single value: a number for a numeric
+#'   covariate, or one of the observed levels for a factor or character one.
 #' @param ... Ignored.
 #'
 #' @return A data frame with one row per grid distance and columns `.x`
@@ -115,10 +127,10 @@ effect_estimates.ddf <- function(model, var = "distance",
                                  n = 100,
                                  at = NULL,
                                  ...) {
-  # Step 1: check `interval` and `scale`. match.arg() is not used because
-  # plotEffects() forwards its own unresolved default vectors, which
-  # match.arg() rejects. "cri" is accepted here so it can be refused below
-  # with a clear message.
+  # Step 1: check the arguments. match.arg() is not used for `interval` and
+  # `scale` because plotEffects() forwards its own unresolved default vectors,
+  # which match.arg() rejects. "cri" is accepted here so it can be refused
+  # below with a clear message.
   interval <- resolve_choice(interval, c("auto", "se", "ci", "cri"), "interval")
   resolve_choice(scale, c("auto", "link", "response"), "scale")
   if (identical(interval, "auto")) interval <- "se"
@@ -129,6 +141,18 @@ effect_estimates.ddf <- function(model, var = "distance",
     ))
   }
   check_mrds()
+  # A fitted model is required: a failed candidate's slot in a sweep's `fits`
+  # is NULL, and a misnamed one is NULL too.
+  if (!inherits(model, "ddf")) {
+    rlang::abort(paste0(
+      "`model` must be a fitted `ddf` object, such as `sw$fits[[\"hn\"]]` ",
+      "for a candidate that converged. A failed or misnamed candidate gives ",
+      "NULL."
+    ))
+  }
+  if (!is.numeric(level) || length(level) != 1L || !(level > 0 && level < 1)) {
+    rlang::abort("`level` must be a single number between 0 and 1, e.g. 0.95.")
+  }
 
   # Step 2: only distance is supported as the predictor.
   if (!identical(as.character(var), "distance")) {
@@ -290,17 +314,23 @@ covariate_object <- function(model, at) {
     return(ddfobj)
   }
 
-  # Check `at` is a named list of columns that exist in the model data.
+  # Check `at` is a named list.
   if (!is.list(at) || is.null(names(at)) || any(names(at) == "")) {
     rlang::abort("`at` must be a named list of covariate values.")
   }
 
+  # A name must be a covariate in the model's scale formula: a column that
+  # is in the data but not the formula would be silently ignored.
+  form <- ddfobj$scale$formula
+  if (is.character(form)) form <- stats::as.formula(form)
   dat <- model$data
-  unknown <- setdiff(names(at), names(dat))
+  unknown <- setdiff(names(at), all.vars(form))
   if (length(unknown)) {
     rlang::abort(paste0(
       "Not a covariate in this model: ",
-      paste0("`", unknown, "`", collapse = ", "), "."
+      paste0("`", unknown, "`", collapse = ", "), ". The model's covariates: ",
+      if (length(all.vars(form))) paste(all.vars(form), collapse = ", ") else
+        "none", "."
     ))
   }
 
@@ -308,8 +338,6 @@ covariate_object <- function(model, at) {
   for (nm in names(at)) dat[[nm]] <- at_value(dat[[nm]], at[[nm]], nm)
 
   # Rebuild the scale design matrix from the model's scale formula.
-  form <- ddfobj$scale$formula
-  if (is.character(form)) form <- stats::as.formula(form)
   ddfobj$scale$dm <- stats::model.matrix(form, data = dat)
   ddfobj
 }
@@ -320,15 +348,29 @@ covariate_object <- function(model, at) {
 # value; `name`, the column name for the error message.
 #
 # Returns: `value` unchanged for a numeric column; for a factor or character
-# column, a factor with the observed levels. Errors if `value` is not one of
-# those levels.
+# column, a factor with the observed levels. Errors if `value` is not a single
+# value, is not numeric for a numeric column, or is not one of the levels.
 #
 # Why: a level given as a string (e.g. "B") would otherwise become a
 # one-level character column, which model.matrix() rejects with an error about
 # contrasts. Keeping the observed levels gives the design matrix the same
 # columns as the fitted model.
 at_value <- function(observed, value, name) {
-  if (!is.factor(observed) && !is.character(observed)) return(value)
+  # One value per covariate: a longer vector would be recycled over the
+  # detections, giving a curve averaged over an arbitrary mixture.
+  if (length(value) != 1L) {
+    rlang::abort(paste0(
+      "`at$", name, "` must be a single value; it has ", length(value), ". ",
+      "Call once per value to compare curves."
+    ))
+  }
+  if (!is.factor(observed) && !is.character(observed)) {
+    if (!is.numeric(value)) {
+      rlang::abort(paste0("`at$", name, "` must be a number: `", name,
+                          "` is numeric in the model."))
+    }
+    return(value)
+  }
   lv <- if (is.factor(observed)) levels(observed) else
     sort(unique(observed[!is.na(observed)]))
   bad <- setdiff(as.character(value), lv)

@@ -28,7 +28,9 @@ effect_estimates_ddf(
 )
 }
 \arguments{
-\item{model}{A fitted \code{ddf} object, from \code{mrds::ddf()} or \code{\link[=sweep_models]{sweep_models()}}.}
+\item{model}{A fitted \code{ddf} object, from \code{mrds::ddf()} or \code{\link[=sweep_models]{sweep_models()}}
+(for example \code{sw$fits[["hn"]]}). \code{NULL}, which a failed or misnamed
+candidate gives, is an error.}
 
 \item{var}{Must be \code{"distance"}. Plotting detectability against a covariate
 is not supported.}
@@ -40,12 +42,16 @@ result is always on the probability scale.}
 confidence interval at \code{level}, or \code{"auto"} (the default) for \code{"se"}.
 \code{"cri"} is an error, because there is no posterior.}
 
-\item{level}{Confidence level, used only when \code{interval = "ci"}.}
+\item{level}{Confidence level: a single number in (0, 1). Always checked;
+used only when \code{interval = "ci"}.}
 
 \item{n}{Number of distances at which to evaluate \eqn{g(x)}.}
 
 \item{at}{Named list of covariate values to fix, or \code{NULL} (default) to
-average over the observed covariate values.}
+average over the observed covariate values. Each name must be a covariate
+in the model's formula; a column in the data but not the formula is an
+error. Each value must be a single value: a number for a numeric
+covariate, or one of the observed levels for a factor or character one.}
 
 \item{...}{Ignored.}
 }
@@ -66,19 +72,21 @@ distance \eqn{x} from the trackline is detected.
 \section{How it works}{
 
 \enumerate{
-\item \code{interval} and \code{scale} are checked. \code{"auto"} becomes \code{"se"}, and
-\code{"cri"} is refused.
+\item The arguments are checked. \code{interval = "auto"} becomes \code{"se"}, and
+\code{"cri"} is refused. \code{model} must be a fitted \code{ddf} object; \code{NULL} is
+refused by name. \code{level} must be a single number in (0, 1).
 \item \code{var} is checked: only \code{"distance"} is accepted.
 \item A grid of \code{n} distances is built from the left truncation distance (0 if
 none) to the right truncation width.
-\item If \code{at} is given, the named covariates are set to those values.
+\item If \code{at} is given, each named covariate is set to its value for every
+detection. The checks are listed under \code{at} below.
 \item \eqn{g(x)} is evaluated at every grid distance for every observed
 covariate combination, and the curves are averaged.
 \item The standard error at each distance is computed by the delta method
 from the fitted parameters and their inverse Hessian.
 \item The lower and upper bounds are the estimate minus and plus one standard
-error (\code{"se"}) or a normal quantile times it (\code{"ci"}), clamped to
-\verb{[0, 1]}.
+error (\code{"se"}) or a normal quantile times it (\code{"ci"}). They are clamped
+to \verb{[0, 1]}, but never moved past the estimate.
 }
 }
 
@@ -95,10 +103,11 @@ detection function's fit.
 A model with detection covariates has one \eqn{g(x)} per covariate
 combination. This function averages those curves over the covariate values
 of the detected animals. It does not evaluate one curve at the mean
-covariate values, which is a different and less meaningful quantity.
+covariate values, which is a different quantity.
 
 \code{at} fixes named covariates at chosen values. Covariates not named in \code{at}
-are still averaged over their observed values.
+are still averaged over their observed values. To compare curves at several
+values, call the function once per value.
 }
 
 \section{Relation to \code{esw} and average detection probability}{
@@ -115,9 +124,10 @@ a Horvitz-Thompson mean, \eqn{n / \sum 1/p_i}, which weights each animal by
 the inverse of its own detection probability. This curve is the plain mean
 over the detected animals, \eqn{(1/n) \sum g(x \mid z_i)}, which is the right
 curve to compare with a histogram of their distances. On the package's
-covariate test fixture (half-normal, \code{~bf}, width 400) the plain mean is
-0.401 and \code{average.p} is 0.388, a difference of 3.5\%. The area under this
-curve therefore does not reproduce \code{esw} exactly for a covariate model.
+covariate test data (\code{covariate_data()} in \code{tests/testthat/helper-fixtures.R},
+half-normal, \code{~bf}, width 400) the plain mean is 0.401 and \code{average.p} is
+0.388, a difference of 3.5\%. The area under this curve therefore does not
+reproduce \code{esw} exactly for a covariate model.
 }
 
 \section{The interval}{
@@ -126,8 +136,10 @@ curve therefore does not reproduce \code{esw} exactly for a covariate model.
 comes from theirs. The Jacobian of \eqn{g} with respect to the parameters is
 computed numerically and combined with the inverse Hessian (the delta
 method). Bounds are clamped to \verb{[0, 1]}, so a bound at 0 or 1 is a limit,
-not an estimate. If the Hessian cannot be inverted, a warning is given and
-the bounds are \code{NA}.
+not an estimate. An adjustment model fitted without a monotonicity
+constraint can put \eqn{g(x)} above 1; the band then still contains the
+curve. If the Hessian cannot be inverted, a warning is given and the bounds
+are \code{NA}.
 
 \code{fancyfx} sends models it does not recognise to \code{marginaleffects}, which
 finds no predictors in a \code{ddf} object. This method is what lets a \code{ddf} be

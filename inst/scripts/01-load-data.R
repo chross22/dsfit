@@ -10,7 +10,7 @@
 # Output: dsfit-output/01-detections.rds
 #
 # Run the scripts in order, 01 to 05, from the same working directory. Each one
-# reads what the one before it saved to `dsfit-output/`.
+# reads what earlier steps saved to `dsfit-output/`.
 
 library(dsfit)
 

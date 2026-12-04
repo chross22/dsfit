@@ -29,7 +29,7 @@
 #'
 #' @format A tibble with 6 rows and 5 columns:
 #' \describe{
-#'   \item{month}{Month, as an ordered factor from December to May.}
+#'   \item{month}{Month, as a factor with levels December to May.}
 #'   \item{surface}{Mean surfacing interval, seconds.}
 #'   \item{dive}{Mean diving interval, seconds.}
 #'   \item{se_surface}{Standard error of `surface`, seconds.}
@@ -119,7 +119,7 @@
 #'
 #' @format A tibble with 4 rows and 8 columns:
 #' \describe{
-#'   \item{month}{Month, as an ordered factor from January to April.}
+#'   \item{month}{Month, as a factor with levels January to April.}
 #'   \item{percent_surface_time}{Percent of time at the surface. Not the ratio
 #'     of the two interval columns; see above.}
 #'   \item{mean_dive}{Mean diving interval, seconds.}

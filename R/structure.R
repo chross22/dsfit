@@ -8,9 +8,11 @@
 #' 1. Classify the distances as `"exact"` (a non-missing `distance`),
 #'    `"binned"` (a non-missing `distbegin`, with `distend` present), `"both"`
 #'    or `"none"`.
-#' 2. Answer seven questions, one row each (table below).
-#' 3. Find columns that name the same variable twice (see below).
-#' 4. Record the nearest detection distance, where a blind spot beneath the
+#' 2. Answer the first four questions: fitting a detection function, the two
+#'    goodness-of-fit tests, and covariate models (table below).
+#' 3. Find columns that name the same variable (see below).
+#' 4. Answer the last three: perception bias, availability and group size.
+#' 5. Record the nearest detection distance, where a blind spot beneath the
 #'    platform would show.
 #'
 #' The seven checks, in the order they appear in `table`:
@@ -39,6 +41,7 @@
 #'
 #' @section Candidate covariates:
 #' A column is a candidate covariate if all of the following hold:
+#' * It has a name. An unnamed column cannot be put in a formula.
 #' * It is not a structural column: `object`, `distance`, `distbegin`,
 #'   `distend`, `observer`, `detected`, `size`, `Region.Label`, `Area`,
 #'   `Sample.Label`, `Effort`, `detected_by`, `sample`, `distance_source`, or
@@ -53,8 +56,9 @@
 #'
 #' Candidates that NARWC records once per survey leg (sea state, visibility,
 #' glare, altitude, platform) are listed as survey conditions. The NARWC
-#' vocabulary comes from the `narwcr` package when it is installed. Without
-#' it, only the structural names above are used.
+#' vocabulary (per-sighting columns, per-leg columns and aliases) comes from
+#' the `narwcr` package when it is installed. Without it, only the structural
+#' names above are used, and no aliases are resolved.
 #'
 #' @section Duplicate columns:
 #' Two columns that name one variable, after case-folding and alias
@@ -95,10 +99,11 @@
 #'       (the question), `supported` (`TRUE`, `FALSE`, or `NA` where the
 #'       structure is ambiguous or incomplete) and `detail` (the reason).}
 #'     \item{`summary`}{A list: `n` (rows), `n_distances` (non-missing
-#'       distances), `type` (`"exact"`, `"binned"`, `"both"` or `"none"`),
-#'       `covariates` (candidate covariate names), `duplicates` (named list of
-#'       column-name pairs naming one variable) and `nearest` (smallest
-#'       distance, or smallest `distbegin` for binned data; `NA` if none).}
+#'       distances; the exact ones when both types are present), `type`
+#'       (`"exact"`, `"binned"`, `"both"` or `"none"`), `covariates`
+#'       (candidate covariate names), `duplicates` (named list of the columns
+#'       that name one variable) and `nearest` (smallest `distance`, or
+#'       smallest `distbegin` for binned data; `NA` if none).}
 #'   }
 #'
 #' @references
@@ -220,7 +225,8 @@ detection_structure <- function(data) {
   # 5d. Keep non-structural, non-superseded columns of a usable type that
   # vary (more than one distinct non-missing value).
   keep <- !(canon_up %in% toupper(structural)) & !superseded
-  candidates <- nm[keep]
+  # Columns with no name cannot be selected, and are not covariates.
+  candidates <- nm[keep & nzchar(nm)]
   candidates <- candidates[vapply(data[candidates], function(x) {
     (is.numeric(x) || is.character(x) || is.factor(x) || is.logical(x)) &&
       length(unique(x[!is.na(x)])) > 1L
@@ -281,6 +287,12 @@ detection_structure <- function(data) {
 }
 
 
+# Is narwcr installed? Returns TRUE or FALSE. A function of its own so tests
+# can replace it and reach the no-narwcr fallback on a machine that has
+# narwcr.
+has_narwcr <- function() requireNamespace("narwcr", quietly = TRUE)
+
+
 # Get NARWC's column vocabulary from narwcr, if it is installed.
 # No inputs. Returns a list: `structural` (per-sighting columns), `conditions`
 # (per-leg columns) and `aliases` (alternative name -> canonical name). All
@@ -297,7 +309,7 @@ narwc_vocabulary <- function() {
   # 1. Without narwcr, return the empty vocabulary.
   empty <- list(structural = character(0), conditions = character(0),
                 aliases = list())
-  if (!requireNamespace("narwcr", quietly = TRUE)) return(empty)
+  if (!has_narwcr()) return(empty)
 
   # 2. Read the two column lists, treating any error as an empty list.
   grab <- function(f) {
@@ -349,7 +361,8 @@ perception_structure <- function(data) {
   n_obs <- length(unique(data$observer[!is.na(data$observer)]))
   if (n_obs < 2L) {
     return(list(supported = FALSE, detail = paste0(
-      "`observer` takes only ", n_obs, " value; two independent teams are needed"
+      "`observer` takes only ", n_obs, " value", if (n_obs != 1) "s",
+      "; two independent teams are needed"
     )))
   }
   # 4. No repeated object: no animal is recorded by both teams. Skipped when
@@ -380,6 +393,18 @@ nearest_distance <- function(data, has_exact, has_binned) {
 }
 
 
+# Word the distance count, for print methods and diagnose_sweep().
+# Input: the `summary` element of a detection_structure() result. Returns
+# "200 exact distances", "60 binned distances", "exact and binned distances
+# mixed", or "no distances".
+describe_distances <- function(s) {
+  switch(s$type,
+    none = "no distances",
+    both = "exact and binned distances mixed",
+    paste0(s$n_distances, " ", s$type, " distances")
+  )
+}
+
 # Print method for detection_structure() results. Prints the counts, the
 # nearest detection (if above zero), any duplicate columns, and the checks
 # grouped as "can", "partly" and "cannot". Returns `x` invisibly.
@@ -388,7 +413,7 @@ print.dsfit_structure <- function(x, ...) {
   # 1. Header: rows, distance count and type.
   s <- x$summary
   cat("<dsfit_structure>\n")
-  cat("  ", s$n, " rows, ", s$n_distances, " ", s$type, " distances\n",
+  cat("  ", s$n, " rows, ", describe_distances(s), "\n",
       sep = "")
   # 2. Nearest detection, where a blind spot would show.
   if (!is.na(s$nearest) && is.finite(s$nearest) && s$nearest > 0) {

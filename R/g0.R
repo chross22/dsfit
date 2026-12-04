@@ -27,7 +27,7 @@
 #' not a bare number of unknown origin.
 #'
 #' @section Rules enforced:
-#' These follow `docs/01-plan.md`.
+#' These follow `docs/01-plan.md`, Section 4.
 #' \describe{
 #'   \item{No silent default of 1}{At least one component is required. A
 #'     missing `"availability"` or `"perception"` component is named in a
@@ -53,10 +53,11 @@
 #' cannot be offset by an availability CV of 2%.
 #'
 #' 1. Each component table is checked for the columns `key`, `component`,
-#'    `value` and `se`, and at least one row. A missing `source` column is
-#'    filled with `NA`.
+#'    `value` and `se`, at least one row, and numeric `value` and `se`. A
+#'    missing `source` column is filled with `NA`. An empty-string `key` is
+#'    refused, because `NA` already means "every key".
 #' 2. The tables are stacked. Every row must have a component name, a
-#'    standard error, and a value in (0, 1].
+#'    finite, non-negative standard error, and a value in (0, 1].
 #' 3. Keys are checked (see below).
 #' 4. A warning is given for each of `"availability"` and `"perception"`
 #'    that is absent.

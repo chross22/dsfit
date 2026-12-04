@@ -223,3 +223,45 @@ test_that("the band always contains the estimate", {
   est <- effect_estimates_ddf(fit_hn())
   expect_true(all(est$.lower <= est$.estimate & est$.estimate <= est$.upper))
 })
+
+test_that("a Hessian that will not invert gives the curve without a band", {
+  f <- fit_hn()
+  f$hessian[] <- 0
+  expect_warning(est <- effect_estimates_ddf(f), "could not be inverted")
+  expect_false(anyNA(est$.estimate))
+  expect_true(all(is.na(est$.lower)) || all(est$.lower == est$.estimate))
+})
+
+test_that("the band is the delta-method interval, to the number", {
+  # Half-normal: g(x) = exp(-x^2 / (2 s^2)), s = exp(b), so
+  # dg/db = g * x^2 / s^2 and se(g) = |dg/db| * se(b).
+  f <- fit_hn()
+  est <- effect_estimates_ddf(f, n = 5, interval = "ci", level = 0.9)
+  s <- exp(f$par)
+  se_b <- sqrt(solve(f$hessian)[1, 1])
+  g <- exp(-est$.x^2 / (2 * s^2))
+  se <- g * est$.x^2 / s^2 * se_b
+  z <- stats::qnorm(0.95)
+  expect_equal(est$.estimate, g, tolerance = 1e-8)
+  expect_equal(est$.upper, pmin(1, g + z * se), tolerance = 1e-5)
+  expect_equal(est$.lower, pmax(0, g - z * se), tolerance = 1e-5)
+})
+
+test_that("a model that is not a fitted ddf is refused by name", {
+  expect_error(effect_estimates_ddf(NULL), "must be a fitted `ddf`")
+})
+
+test_that("level must lie between 0 and 1", {
+  expect_error(effect_estimates_ddf(fit_hn(), interval = "ci", level = 95),
+               "between 0 and 1")
+})
+
+test_that("`at` values are one value, of the covariate's type, in the model", {
+  f <- fit_cov()
+  expect_error(effect_estimates_ddf(f, at = list(bf = c(1, 3))),
+               "must be a single value")
+  expect_error(effect_estimates_ddf(f, at = list(bf = "2")), "must be a number")
+  # In the data but not in the model's formula.
+  expect_error(effect_estimates_ddf(fit_hn(), at = list(object = 3)),
+               "Not a covariate in this model: `object`. The model's covariates: none")
+})
